@@ -1,0 +1,582 @@
+# -*- coding: utf-8 -*-
+"""slidekit – builds 10-slide Hebrew (RTL, nikud) lesson decks for גדלים למחר from a deck spec.
+
+Usage:  python tools/slidekit.py presentations/src/lesson-03-el.py   -> presentations/drafts/lesson-03-el.pptx
+A deck spec is a .py file that defines DECK = {...}  (see presentations/src/README.md and the skill).
+"""
+import copy, importlib.util, json, os, re, sys
+from PIL import Image
+from pptx import Presentation
+from pptx.util import Pt, Emu
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
+from pptx.enum.text import MSO_ANCHOR
+from pptx.oxml.ns import qn
+from lxml import etree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from nikud import nikud  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IMG_DIR = os.path.join(ROOT, 'presentations', 'assets', 'img')
+CREDITS = json.load(open(os.path.join(IMG_DIR, 'credits.json'), encoding='utf-8')) \
+    if os.path.exists(os.path.join(IMG_DIR, 'credits.json')) else {}
+
+W, H = 960, 540  # points (16:9)
+FONT = 'Arial'
+CODE_FONT = 'Consolas'
+
+
+def rgb(h):
+    return RGBColor.from_string(h)
+
+
+THEMES = {
+    # elementary: brighter, warmer, bigger type
+    'el': dict(bg='FFF9EC', ink='1F3A5F', accent='2E8B57', accent2='F2A93B', soft='DCEFD8', dark='16324F',
+               title=44, body=34, small=24, tag='יסודי'),
+    # middle school: calmer, more "grown-up"
+    'mid': dict(bg='F6F8FB', ink='1F3A5F', accent='2E6DB4', accent2='3B7D4F', soft='E3ECF7', dark='14263D',
+                title=40, body=28, small=22, tag='חטיבה'),
+}
+WHITE = 'FFFFFF'
+
+HEB = re.compile(r'[א-ת]')
+LATIN = re.compile(r'[A-Za-z]')
+
+
+# ---------------------------------------------------------------- text
+def _runs_for(text):
+    """Split a line into (chunk, is_latin) so Hebrew runs get he-IL and Latin words get en-US."""
+    if not HEB.search(text):
+        return [(text, bool(LATIN.search(text)))]
+    tok = r'[0-9]*[A-Za-z][A-Za-z0-9_]*(?:[.\-/+][A-Za-z0-9_]+)*(?:\(\))?'
+    parts = re.split(r'(' + tok + r'(?:[ ]' + tok + r')*)', text)
+    return [(p, bool(LATIN.match(p))) for p in parts if p]
+
+
+def _style(run, size, color, bold, latin, face=FONT):
+    f = run.font
+    f.size = Pt(size)
+    f.bold = bold
+    f.color.rgb = rgb(color)
+    f.name = face
+    rPr = run._r.get_or_add_rPr()
+    rPr.set('lang', 'en-US' if latin else 'he-IL')
+    if not latin:
+        rPr.set('altLang', 'en-US')
+    for tag in ('a:ea', 'a:cs'):
+        el = rPr.find(qn(tag))
+        if el is None:
+            el = rPr.makeelement(qn(tag), {})
+            rPr.append(el)
+        el.set('typeface', face)
+
+
+def text(slide, x, y, w, h, lines, size, color, bold=False, align='r', anchor='t', nik=True,
+         spacing=1.0, gap=6, name=None, face=FONT, rtl=True):
+    """lines: list of str or (str, {size, color, bold}) tuples. Returns the textbox shape."""
+    tb = slide.shapes.add_textbox(Pt(x), Pt(y), Pt(w), Pt(h))
+    if name:
+        tb.name = name
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = Pt(4)
+    tf.margin_top = tf.margin_bottom = Pt(2)
+    tf.vertical_anchor = {'t': MSO_ANCHOR.TOP, 'm': MSO_ANCHOR.MIDDLE, 'b': MSO_ANCHOR.BOTTOM}[anchor]
+    if isinstance(lines, str):
+        lines = [lines]
+    for i, ln in enumerate(lines):
+        opt = {}
+        if isinstance(ln, tuple):
+            ln, opt = ln
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        pPr = p._p.get_or_add_pPr()
+        pPr.set('algn', {'r': 'r', 'l': 'l', 'c': 'ctr'}[opt.get('align', align)])
+        pPr.set('rtl', '1' if (rtl and HEB.search(ln)) else '0')
+        p.line_spacing = spacing
+        if i:
+            p.space_before = Pt(opt.get('gap', gap))
+        s = nikud(ln) if (nik and opt.get('nik', True)) else ln
+        for chunk, latin in _runs_for(s):
+            r = p.add_run()
+            r.text = chunk
+            _style(r, opt.get('size', size), opt.get('color', color), opt.get('bold', bold), latin,
+                   CODE_FONT if face == CODE_FONT else face)
+    return tb
+
+
+# ---------------------------------------------------------------- shapes
+def rect(slide, x, y, w, h, fill, line=None, radius=None, alpha=None, name=None, shadow=False):
+    kind = MSO_SHAPE.ROUNDED_RECTANGLE if radius else MSO_SHAPE.RECTANGLE
+    s = slide.shapes.add_shape(kind, Pt(x), Pt(y), Pt(w), Pt(h))
+    if radius:
+        s.adjustments[0] = radius
+    if fill is None:
+        s.fill.background()
+    else:
+        s.fill.solid()
+        s.fill.fore_color.rgb = rgb(fill)
+        if alpha is not None:
+            sf = s.fill._xPr.find(qn('a:solidFill'))
+            clr = sf[0]
+            a = clr.makeelement(qn('a:alpha'), {'val': str(int(alpha * 100000))})
+            clr.append(a)
+    if line:
+        s.line.color.rgb = rgb(line)
+        s.line.width = Pt(1.5)
+    else:
+        s.line.fill.background()
+    if not shadow:
+        _no_shadow(s)
+    if name:
+        s.name = name
+    return s
+
+
+def _no_shadow(s):
+    spPr = s._element.spPr
+    if spPr.find(qn('a:effectLst')) is None:
+        spPr.append(spPr.makeelement(qn('a:effectLst'), {}))
+
+
+def gradient_rect(slide, x, y, w, h, color, a_from, a_to, angle=0):
+    """Rectangle with a one-color alpha gradient (for photo overlays). angle 0 = left→right."""
+    s = rect(slide, x, y, w, h, color)
+    spPr = s._element.spPr
+    sf = spPr.find(qn('a:solidFill'))
+    spPr.remove(sf)
+    g = etree.SubElement(spPr, qn('a:gradFill'), rotWithShape='1')
+    gs = etree.SubElement(g, qn('a:gsLst'))
+    for pos, a in ((0, a_from), (100000, a_to)):
+        st = etree.SubElement(gs, qn('a:gs'), pos=str(pos))
+        c = etree.SubElement(st, qn('a:srgbClr'), val=color)
+        etree.SubElement(c, qn('a:alpha'), val=str(int(a * 100000)))
+    etree.SubElement(g, qn('a:lin'), ang=str(angle * 60000), scaled='0')
+    # gradFill must come right after the geometry, before a:ln
+    ln = spPr.find(qn('a:ln'))
+    if ln is not None:
+        spPr.remove(g)
+        ln.addprevious(g)
+    return s
+
+
+def circle(slide, x, y, d, fill, line=None):
+    s = slide.shapes.add_shape(MSO_SHAPE.OVAL, Pt(x), Pt(y), Pt(d), Pt(d))
+    s.fill.solid()
+    s.fill.fore_color.rgb = rgb(fill)
+    if line:
+        s.line.color.rgb = rgb(line)
+        s.line.width = Pt(3)
+    else:
+        s.line.fill.background()
+    _no_shadow(s)
+    return s
+
+
+def arrow_left(slide, x, y, w, h, color):
+    s = slide.shapes.add_shape(MSO_SHAPE.LEFT_ARROW, Pt(x), Pt(y), Pt(w), Pt(h))
+    s.fill.solid()
+    s.fill.fore_color.rgb = rgb(color)
+    s.line.fill.background()
+    _no_shadow(s)
+    return s
+
+
+def image(slide, key, x, y, w, h, credit=True, credit_side='l'):
+    """Picture cropped to fill the box, with a small license credit on it."""
+    path = os.path.join(IMG_DIR, key + '.jpg')
+    iw, ih = Image.open(path).size
+    pic = slide.shapes.add_picture(path, Pt(x), Pt(y), Pt(w), Pt(h))
+    box_r, img_r = w / h, iw / ih
+    if img_r > box_r:  # too wide → crop sides
+        c = (1 - box_r / img_r) / 2
+        pic.crop_left = pic.crop_right = c
+    else:
+        c = (1 - img_r / box_r)
+        top = CREDITS.get(key, {}).get('focus_top', 0.5)
+        pic.crop_top, pic.crop_bottom = c * top, c * (1 - top)
+    pic.name = 'img:' + key
+    if credit and key in CREDITS:
+        cr = CREDITS[key]
+        label = f"{cr['artist']} · {cr['license']} · Wikimedia Commons"
+        tw = min(w - 8, 7 + len(label) * 4.1)
+        cx = x + 4 if credit_side == 'l' else x + w - tw - 4
+        rect(slide, cx, y + h - 17, tw, 13, '000000', alpha=0.45, name='credit')
+        text(slide, cx, y + h - 18, tw, 14, label, 7, WHITE, align='l', nik=False, name='credit', rtl=False)
+    return pic
+
+
+def notes(slide, s):
+    if s:
+        slide.notes_slide.notes_text_frame.text = s
+
+
+def background(slide, color):
+    bg = slide.background.fill
+    bg.solid()
+    bg.fore_color.rgb = rgb(color)
+
+
+# ---------------------------------------------------------------- animation (appear on click, fade)
+def appear_on_click(slide, groups):
+    """groups: list of lists of shapes; each inner list appears together on one click."""
+    groups = [g for g in groups if g]
+    if not groups:
+        return
+    ids = iter(range(3, 10000))
+    P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
+    clicks = []
+    for g in groups:
+        effects = []
+        for k, shp in enumerate(g):
+            spid = shp.shape_id
+            node = 'clickEffect' if k == 0 else 'withEffect'
+            effects.append(
+                f'<p:par><p:cTn id="{next(ids)}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="{node}">'
+                f'<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+                f'<p:set><p:cBhvr><p:cTn id="{next(ids)}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>'
+                f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>'
+                f'<p:to><p:strVal val="visible"/></p:to></p:set>'
+                f'<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{next(ids)}" dur="400"/>'
+                f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cBhvr></p:animEffect>'
+                f'</p:childTnLst></p:cTn></p:par>')
+        clicks.append(
+            f'<p:par><p:cTn id="{next(ids)}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>'
+            f'<p:par><p:cTn id="{next(ids)}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+            + ''.join(effects) +
+            '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>')
+    xml = (f'<p:timing xmlns:p="{P}"><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
+           f'<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
+           + ''.join(clicks) +
+           '</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+           '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>'
+           '</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>')
+    slide._element.append(etree.fromstring(xml))
+
+
+def fade_transition(slide):
+    P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
+    tr = etree.fromstring(f'<p:transition xmlns:p="{P}" spd="med"><p:fade/></p:transition>')
+    timing = slide._element.find(qn('p:timing'))
+    if timing is not None:
+        timing.addprevious(tr)
+    else:
+        slide._element.append(tr)
+
+
+# ---------------------------------------------------------------- common chrome
+def tag_pill(slide, T, s, x=None, y=22, dark=False):
+    w = 16 + len(s) * 8.6
+    x = W - 40 - w if x is None else x
+    rect(slide, x, y, w, 28, T['accent2'] if not dark else WHITE, radius=0.5)
+    text(slide, x, y + 1, w, 26, s, 14, WHITE if not dark else T['ink'], bold=True, align='c', anchor='m')
+
+
+def fit(s, size, w, minimum=26):
+    n = len(re.sub(r'[\u0591-\u05C7]', '', s))
+    return max(minimum, min(size, int(w / (0.56 * max(n, 1)))))
+
+
+def title_bar(slide, T, s, y=34, color=None, size=None, x=48, w=None):
+    w = w or (W - 2 * x)
+    return text(slide, x, y, w, 70, s, fit(s, size or T['title'], w - 10), color or T['ink'], bold=True, anchor='m')
+
+
+def foot_line(slide, T, s, y=470, color=None, size=None):
+    rect(slide, 48, y, W - 96, 44, T['soft'], radius=0.3)
+    return text(slide, 60, y + 2, W - 120, 40, s, size or T['small'], color or T['ink'], bold=True, align='c', anchor='m')
+
+
+def page_no(slide, T, n):
+    text(slide, 18, H - 28, 40, 20, str(n), 11, '8A96A8', align='l', nik=False, name='pageno')
+
+
+# ---------------------------------------------------------------- layouts
+def L_cover(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    image(s, d['img'], 0, 0, W, H, credit_side='l')
+    gradient_rect(s, 0, 0, W, H, T['dark'], 0.05, 0.92, angle=0)
+    tag_pill(s, T, d.get('tag') or f"שיעור {deck['lesson']} · {T['tag']}")
+    text(s, 300, 170, 620, 150, d['title'], 56, WHITE, bold=True, anchor='b', spacing=0.95)
+    rect(s, 760, 330, 160, 6, T['accent2'])
+    if d.get('sub'):
+        text(s, 300, 345, 620, 110, d['sub'], 28, 'E8EEF5', anchor='t')
+    return s
+
+
+def L_photo(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    image(s, d['img'], 0, 0, 430, H)
+    title_bar(s, T, d['title'], y=50, x=470, w=W - 470 - 40)
+    rect(s, W - 40 - 90, 122, 90, 6, T['accent'])
+    shapes = []
+    y = 150
+    for ln in d.get('lines', []):
+        tb = text(s, 470, y, W - 470 - 40, 70, ln, T['body'], T['ink'], anchor='t')
+        shapes.append(tb)
+        y += d.get('step', 72)
+    if d.get('big'):
+        rect(s, 470, 400, W - 470 - 40, 90, T['accent'], radius=0.2)
+        tb = text(s, 480, 402, W - 470 - 60, 86, d['big'], T['body'] + 2, WHITE, bold=True, align='c', anchor='m')
+        shapes.append(tb)
+    if d.get('appear'):
+        appear_on_click(s, [[x] for x in shapes[1:]] if d['appear'] == 'each' else [shapes[-1:]])
+    return s
+
+
+def L_question(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    if d.get('img'):
+        image(s, d['img'], 0, 0, W, H)
+        rect(s, 0, 0, W, H, T['dark'], alpha=0.62)
+    else:
+        background(s, T['accent'])
+    if d.get('kicker'):
+        tag_pill(s, T, d['kicker'], x=(W - (16 + len(d['kicker']) * 8.6)) / 2, y=110, dark=True)
+    text(s, 80, 150, W - 160, 210, d['q'], d.get('size', 46), WHITE, bold=True, align='c', anchor='m', spacing=1.05)
+    if d.get('answer'):
+        rect(s, W / 2 - 170, 390, 340, 80, T['accent2'], radius=0.3)
+        a = text(s, W / 2 - 170, 392, 340, 76, d['answer'], 40, WHITE, bold=True, align='c', anchor='m')
+        appear_on_click(s, [[a, ]])
+    elif d.get('sub'):
+        text(s, 80, 380, W - 160, 80, d['sub'], T['small'] + 4, 'E8EEF5', align='c', anchor='t')
+    return s
+
+
+def L_bignum(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    items = d['items']
+    n = len(items)
+    cw = (W - 96 - (n - 1) * 24) / n
+    groups = []
+    for i, it in enumerate(items):
+        x = W - 48 - (i + 1) * cw - i * 24  # RTL: first item on the right
+        rect(s, x, 130, cw, 300, WHITE, line=T['soft'], radius=0.08)
+        lab = text(s, x + 10, 150, cw - 20, 80, it[0], T['small'] + 2, T['ink'], bold=True, align='c', anchor='m')
+        num = text(s, x + 10, 235, cw - 20, 110, it[1], d.get('numsize', 60), T['accent'], bold=True, align='c',
+                   anchor='m', nik=True)
+        if len(it) > 2:
+            sub = text(s, x + 10, 350, cw - 20, 70, it[2], T['small'], '5B6B7F', align='c', anchor='t')
+            groups.append([num, sub])
+        else:
+            groups.append([num])
+    if d.get('foot'):
+        f = foot_line(s, T, d['foot'])
+    if d.get('appear', True):
+        appear_on_click(s, groups)
+    return s
+
+
+def L_stairs(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    items = d['items']
+    n = len(items)
+    sw = (W - 96) / n
+    groups = []
+    colors = ['CFE8C9', 'A9D7A0', '7FC27A', '4FA25A', '2E8B57']
+    for i, (name, num) in enumerate(items):
+        x = W - 48 - (i + 1) * sw  # RTL: smallest on the right
+        hgt = 60 + i * 55
+        y = 470 - hgt
+        rect(s, x + 4, y, sw - 8, hgt, colors[i % 5], radius=0.06)
+        text(s, x + 4, y + 6, sw - 8, 40, name, T['small'] + 2, T['dark'] if i < 3 else WHITE, bold=True, align='c')
+        nb = text(s, x - 6, y - 64, sw + 12, 58, num, 26, T['ink'], bold=True, align='c', anchor='b')
+        groups.append([nb])
+    if d.get('foot'):
+        text(s, 48, 478, W - 96, 40, d['foot'], T['small'], T['ink'], align='c', anchor='m')
+    appear_on_click(s, groups)
+    return s
+
+
+def L_cards(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    items = d['items']
+    n = len(items)
+    gap = 20
+    cw = (W - 96 - (n - 1) * gap) / n
+    has_text = any(it.get('text') for it in items)
+    ch = (300 if has_text else 230) if not any(it.get('img') for it in items) else 330
+    bottom = 455 if d.get('foot') else 510
+    top = 115 + max(0, (bottom - 115 - ch) / 2)
+    groups = []
+    for i, it in enumerate(items):
+        x = W - 48 - (i + 1) * cw - i * gap
+        g = []
+        g.append(rect(s, x, top, cw, ch, WHITE, line=T['soft'], radius=0.06))
+        if it.get('img'):
+            g.append(image(s, it['img'], x, top, cw, ch * 0.5, credit=True))
+            ty = top + ch * 0.5 + 10
+        else:
+            g.append(circle(s, x + cw / 2 - 50, top + 22, 100, T['soft']))
+            g.append(text(s, x + cw / 2 - 50, top + 24, 100, 96, it.get('icon', ''), 48, T['ink'], align='c', anchor='m', nik=False, name='icon'))
+            ty = top + 134
+        g.append(text(s, x + 8, ty, cw - 16, 50, it['head'], T['body'], it.get('color', T['accent']), bold=True, align='c', anchor='m'))
+        if it.get('text'):
+            g.append(text(s, x + 8, ty + 54, cw - 16, top + ch - ty - 58, it['text'], T['small'] + 2, T['ink'], align='c', anchor='t'))
+        groups.append(g)
+    if d.get('foot'):
+        foot_line(s, T, d['foot'])
+    if d.get('appear'):
+        appear_on_click(s, groups)
+    return s
+
+
+def L_flow(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    steps = d['steps']
+    n = len(steps)
+    aw = 34
+    cw = (W - 96 - (n - 1) * aw) / n
+    groups = []
+    for i, st in enumerate(steps):
+        x = W - 48 - (i + 1) * cw - i * aw
+        g = []
+        d0 = min(cw - 20, 120)
+        g.append(circle(s, x + cw / 2 - d0 / 2, 135, d0, st.get('fill', T['soft']), line=T['accent'] if st.get('hl') else None))
+        g.append(text(s, x + cw / 2 - d0 / 2, 137, d0, d0, st.get('icon', str(i + 1)), 44 if st.get('icon') else 46,
+                      T['ink'], bold=not st.get('icon'), align='c', anchor='m', nik=False, name='icon'))
+        g.append(text(s, x, 135 + d0 + 10, cw, 50, st['head'], T['body'], T['accent'], bold=True, align='c', anchor='t'))
+        if st.get('text'):
+            g.append(text(s, x, 135 + d0 + 58, cw, 120, st['text'], T['small'], T['ink'], align='c', anchor='t'))
+        if i < n - 1:
+            g.append(arrow_left(s, x - aw + 2, 135 + d0 / 2 - 12, aw - 4, 24, T['accent2']))
+        groups.append(g)
+    if d.get('foot'):
+        groups.append([foot_line(s, T, d['foot'])])
+    if d.get('appear'):
+        appear_on_click(s, groups[1:] if d['appear'] == 'after_first' else groups)
+    return s
+
+
+def L_versus(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    cols = [d['right'], d['left']]  # RTL: "right" is read first
+    cw = (W - 96 - 30) / 2
+    groups = []
+    for i, c in enumerate(cols):
+        x = W - 48 - cw if i == 0 else 48
+        bh = 330 if d.get('foot') else 370
+        g = [rect(s, x, 115, cw, bh, WHITE, line=c.get('color', T['accent']), radius=0.06)]
+        rect(s, x, 115, cw, 64, c.get('color', T['accent']), radius=0.2)
+        y = 115
+        if c.get('img'):
+            g.append(image(s, c['img'], x + 10, 190, cw - 20, 140))
+        g.append(text(s, x + 14, y + 6, cw - 28, 52, c['head'], T['body'] + 2, WHITE, bold=True, align='c', anchor='m'))
+        g.append(text(s, x + 14, y + 74, cw - 28, bh - 84, c['lines'], T['body'] - 2, T['ink'], align='c', anchor='m', gap=14))
+        groups.append(g)
+    if d.get('vs', True):
+        vt = d.get('vs_text', 'מול')
+        dd = max(56, 14 + len(vt) * 11)
+        circle(s, W / 2 - dd / 2, 300 - dd / 2, dd, T['accent2'])
+        text(s, W / 2 - dd / 2, 300 - dd / 2, dd, dd, vt, 18, WHITE, bold=True, align='c', anchor='m', nik=False, name='icon')
+    if d.get('foot'):
+        foot_line(s, T, d['foot'])
+    if d.get('appear'):
+        appear_on_click(s, groups[1:])
+    return s
+
+
+def L_steps(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    has_img = bool(d.get('img'))
+    xr = W - 48
+    tw = (W - 96 - 330) if has_img else (W - 96)
+    if has_img:
+        image(s, d['img'], 48, 120, 300, 350)
+    title_bar(s, T, d['title'])
+    items = d['items']
+    rowh = min(78, 350 / len(items))
+    groups = []
+    for i, it in enumerate(items):
+        y = 125 + i * rowh
+        c = circle(s, xr - 50, y + (rowh - 50) / 2, 50, T['accent'])
+        n = text(s, xr - 50, y + (rowh - 50) / 2, 50, 50, str(i + 1), 22, WHITE, bold=True, align='c', anchor='m', nik=False, name='icon')
+        t = text(s, xr - tw, y, tw - 66, rowh, it, T['body'] - 2, T['ink'], anchor='m')
+        groups.append([c, n, t])
+    if d.get('foot'):
+        groups.append([foot_line(s, T, d['foot'])])
+    if d.get('appear'):
+        appear_on_click(s, groups)
+    return s
+
+
+def L_code(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    cx, cw = 48, 520
+    lines = d['code'].strip('\n').split('\n')
+    ch = min(370, 28 * len(lines) + 34)
+    rect(s, cx, 125, cw, ch, '1E2A38', radius=0.04, name='code')
+    text(s, cx + 16, 140, cw - 32, ch - 26, [(l, {'gap': 0}) for l in lines], 20, 'F3F0E7', align='l', nik=False,
+         name='code', face=CODE_FONT, rtl=False, spacing=1.1)
+    y = 130
+    for ln in d.get('lines', []):
+        text(s, cx + cw + 24, y, W - cx - cw - 24 - 48, 90, ln, T['small'] + 2, T['ink'], anchor='t')
+        y += d.get('step', 92)
+    if d.get('foot'):
+        foot_line(s, T, d['foot'])
+    return s
+
+
+def L_close(prs, T, d, deck):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['dark'])
+    if d.get('img'):
+        image(s, d['img'], 0, 0, W, H)
+        rect(s, 0, 0, W, H, T['dark'], alpha=0.78)
+    title_bar(s, T, d.get('title', 'לפני שנפרדים'), color=WHITE)
+    y = 130
+    blocks = d['blocks']
+    bh = (360 - (len(blocks) - 1) * 18) / len(blocks)
+    for b in blocks:
+        rect(s, 80, y, W - 160, bh, WHITE, alpha=0.12, radius=0.12)
+        rect(s, W - 80 - 8, y + 14, 8, bh - 28, b.get('color', 'A8E6A1'))
+        text(s, 100, y + 8, W - 210, 34, b['head'], T['small'], b.get('color', 'A8E6A1'), bold=True, anchor='t')
+        text(s, 100, y + 40, W - 210, bh - 46, b['text'], T['body'], WHITE, bold=True, anchor='t')
+        y += bh + 18
+    return s
+
+
+LAYOUTS = {k[2:]: v for k, v in globals().items() if k.startswith('L_')}
+
+
+# ---------------------------------------------------------------- build
+def build(spec_path, out=None):
+    spec = importlib.util.spec_from_file_location('deck', spec_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    deck = mod.DECK
+    T = THEMES[deck['track']]
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = Pt(W), Pt(H)
+    for i, d in enumerate(deck['slides'], 1):
+        s = LAYOUTS[d['layout']](prs, T, d, deck)
+        if d['layout'] != 'cover':
+            page_no(s, T, i)
+        fade_transition(s)
+        notes(s, d.get('notes'))
+    prs.core_properties.title = deck.get('title', '')
+    prs.core_properties.language = 'he-IL'
+    # drafts until the teacher approves; then copy to presentations/ (the live site links there)
+    out = out or os.path.join(ROOT, 'presentations', 'drafts', deck['id'] + '.pptx')
+    prs.save(out)
+    return out
+
+
+if __name__ == '__main__':
+    for p in sys.argv[1:]:
+        print(build(p))
