@@ -202,7 +202,7 @@ def image(slide, key, x, y, w, h, credit=True, credit_side='l'):
     pic.name = 'img:' + key
     if credit and key in CREDITS:
         cr = CREDITS[key]
-        label = f"{cr['artist']} · {cr['license']} · Wikimedia Commons"
+        label = f"{cr['artist']} · {cr['license']} · {cr.get('source', 'Wikimedia Commons')}"
         tw = min(w - 8, 7 + len(label) * 4.1)
         cx = x + 4 if credit_side == 'l' else x + w - tw - 4
         rect(slide, cx, y + h - 17, tw, 13, '000000', alpha=0.45, name='credit')
@@ -753,6 +753,33 @@ def L_chart(prs, T, d, deck):
         f = foot_line(s, T, d['foot'])
         if d.get('appear'):  # guess first, then the punchline
             appear_on_click(s, [[f]])
+    return s
+
+
+def L_comic(prs, T, d, deck):
+    """A story in panels (a state that changes), not a chart. Panels read right to left.
+    d: title, panels=[dict(img=, cap=)...] (2 or 3), foot, appear (panels after the first appear on click)."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    P = d['panels']
+    n = len(P)
+    gap = 24
+    pw = (W - 96 - gap * (n - 1)) / n
+    ph = min(pw * 620 / 800, 300)  # leave room for captions above the foot line
+    pw = ph * 800 / 620
+    x0 = (W - (n * pw + gap * (n - 1))) / 2
+    y = 104
+    groups = []
+    for i, p in enumerate(P):
+        x = W - x0 - pw - i * (pw + gap)  # first panel on the right
+        pic = image(s, p['img'], x, y, pw, ph)
+        cap = text(s, x, y + ph + 6, pw, 44, p['cap'], T['body'], T['ink'], bold=True, align='c', anchor='t')
+        groups.append([pic, cap])
+    if d.get('foot'):
+        groups.append([foot_line(s, T, d['foot'])])
+    if d.get('appear'):
+        appear_on_click(s, groups[1:])
     return s
 
 

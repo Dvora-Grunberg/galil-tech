@@ -131,5 +131,21 @@
   "page": "https://commons.wikimedia.org/wiki/File:Child_Tending_Broken_Baby_Seedling_(3370498053).jpg",
   "artist": "Pink Sherbet Photography",
   "license": "CC BY 2.0"
+ },
+ "comic-monday": {
+  "title": "Original comic panel: Monday",
+  "page": "",
+  "artist": "Original illustration",
+  "license": "Galil-Tech",
+  "source": "made for this deck",
+  "original": true
+ },
+ "comic-friday": {
+  "title": "Original comic panel: Friday",
+  "page": "",
+  "artist": "Original illustration",
+  "license": "Galil-Tech",
+  "source": "made for this deck",
+  "original": true
  }
 }
