@@ -104,8 +104,10 @@
       } else {
         const more = pending().length;
         title.textContent = more ? 'סיימתם את הסבב' : 'סיימתם את הניסיון החוזר!';
-        status.textContent = (solved === 1 ? 'תיקנתם תשובה אחת' : 'תיקנתם ' + solved + ' תשובות') +
-          (gained === 1 ? ' וקיבלתם עלה אחד 🌿' : ' וצברתם ' + gained + ' עלים 🌿');
+        status.textContent = solved
+          ? (solved === 1 ? 'תיקנתם תשובה אחת' : 'תיקנתם ' + solved + ' תשובות') +
+            (gained === 1 ? ' וקיבלתם עלה אחד 🌿' : ' וצברתם ' + gained + ' עלים 🌿')
+          : 'כל העלים שלכם נשמרו. אפשר לנסות שוב או לחזור לשיעור ולקרוא את ההסברים.';
         if (more) {
           next.textContent = 'לנסות שוב'; next.onclick = begin; next.hidden = false;
         }
@@ -305,7 +307,6 @@
         const original = q.answers.find(a => a.token === state.choices[group]);
         if (original && !original.correct) {
           state.retry[group] = prior[group] === 'corrected' ? 'corrected' : 'missed';
-          if (state.retry[group] === 'corrected') markCorrection(q);
         }
       }
       return Object.keys(prior).length !== Object.keys(state.retry).length ||
@@ -313,9 +314,21 @@
     }
     function markCorrection(q) {
       if (q.grid.nextElementSibling?.classList.contains('gc-corrected')) return;
+      const picked = q.grid.querySelector('.gc-picked');
+      if (picked) {
+        picked.classList.add('gc-first-choice');
+        picked.setAttribute('aria-label',picked.textContent.trim() + ' · הבחירה הראשונה שלכם');
+      }
+      const feedback = q.grid.nextElementSibling;
+      if (feedback?.id.startsWith('fb-')) {
+        // Keep explanations, but don't continue to announce a corrected answer as wrong.
+        const explanation = feedback.textContent.replace(/^[💡👀❌]\s*/u,'').replace(/^לא בדיוק[. ]*/,'');
+        feedback.textContent = explanation.includes('מסומנת בירוק') ? '' : explanation;
+        feedback.className = feedback.textContent ? 'mt-2 text-sm' : 'hidden';
+      }
       const msg = document.createElement('p');
       msg.className = 'gc-corrected';
-      msg.textContent = 'זו הבחירה הראשונה שלכם. בניסיון החוזר עניתם נכון ✓';
+      msg.textContent = '✓ בניסיון החוזר עניתם נכון';
       q.grid.after(msg);
     }
     function pending() {
@@ -495,6 +508,9 @@
         restoreFields();
         restoreMatches();
         restoreChoices();
+        for (const [group,q] of questions) {
+          if (state.retry[group] === 'corrected') markCorrection(q);
+        }
       } finally {
         muted.forEach(([obj,name],i) => { obj[name] = original[i]; });
         GC._combo = combo;

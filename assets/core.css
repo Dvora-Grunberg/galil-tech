@@ -155,6 +155,7 @@ select:focus { outline: 2px solid #84cc16; }
 .gc-improve {display:block;width:fit-content;margin:10px auto 0;border:1px solid #15803d;border-radius:14px;background:#f0fdf4;color:#166534;padding:8px 20px;min-height:42px;font:800 16px/1.5 Heebo,Arial,sans-serif;cursor:pointer;text-decoration:none}
 .gc-improve:hover {background:#dcfce7}
 .gc-improve[hidden],.gc-retry [hidden],.gc-retry:not([open]) {display:none}
+.gc-picked.gc-first-choice::after {content:'הבחירה הראשונה שלכם'}
 .gc-corrected {color:#166534;font-weight:700;margin:12px auto 4px}
 body:has(.gc-retry[open]) {overflow:hidden}
 .gc-retry::backdrop {background:linear-gradient(145deg,#e8f5ee,#f4fce2)}

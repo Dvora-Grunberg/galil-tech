@@ -68,6 +68,10 @@ async function exercise(track,n){
     assert(!dialog(a),'a stale retry link cannot award the same leaves again');
     assert(a.d.querySelector('.gc-improve').hidden);
     assert.equal(a.d.querySelectorAll('.gc-corrected').length,original.length);
+    assert.equal(a.d.querySelectorAll('.gc-first-choice').length,original.length);
+    for(const msg of a.d.querySelectorAll('.gc-corrected')){
+      assert(!/מסומנת בירוק|לא בדיוק/.test(msg.nextElementSibling?.textContent || ''));
+    }
     assert.equal(score(a,n),total);
     assert.equal(text(a.d.querySelector('#lc')),String(total));
     assert(a.buttons().every(b=>!b.disabled));
