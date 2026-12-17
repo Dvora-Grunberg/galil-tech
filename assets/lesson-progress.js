@@ -571,6 +571,14 @@
       }
     }
     restore();
+    // Older lessons write their own counter without calling GC.addLeaves.
+    if (typeof lv === 'number' && typeof window.addLv === 'function') {
+      const localAward = window.addLv;
+      window.addLv = function(n) {
+        const gained = GC.limitLeafAward(n,lv,number);
+        if (gained) localAward(gained);
+      };
+    }
     // Explicit saves may still edit a response. Award their leaves once, even
     // if an older lesson initializes its own in-memory saved flag on each load.
     const saves = new Set(all('.step-panel button[onclick]').map(el =>

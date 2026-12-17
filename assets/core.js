@@ -118,13 +118,22 @@ GC._renderDots = function() {
 };
 
 // ── LEAVES ─────────────────────────────────────────────────────────────────
+// Match the storage cap before updating any counter or animation. The base
+// lesson goal used for retries can be lower because of original bonus points.
+GC.limitLeafAward = function(requested, current, lesson) {
+  const limit = GC.LESSON_MAX?.[lesson] ?? Infinity;
+  return current >= 0 ? Math.max(0, Math.min(requested, limit - current)) : 0;
+};
 GC.addLeaves = function(n, axis) {
   axis = axis || 'K';
+  n = GC.limitLeafAward(n, GC._lv, GC._lid);
+  GC.trackMSK(axis);
+  if (!n) return 0;
   GC._lv += n;
   if (GC._lid) localStorage.setItem('ls' + GC._lid, GC._lv);
   GC._syncLeafDisplay();
   GC._leafBurst(n);
-  GC.trackMSK(axis);
+  return n;
 };
 
 // Backward compat — called from inline onclick in lesson HTML
@@ -803,18 +812,17 @@ GC._checkStreak = function() {
   if (!GC.restoringLesson && bonus > GC._lastStreakBonus) {
     GC._lastStreakBonus = bonus;
     if (streak % 3 === 0) {
-      // Just hit a new multiple of 3
+      const cur = parseInt(localStorage.getItem('ls' + GC._lid) || '0');
+      const gained = GC.limitLeafAward(10,cur,GC._lid);
+      if (!gained || !GC._lid) return;
       GC._showAchievementToast({
         title: `🔁 ${streak} שיעורים ברצף!`,
-        desc: '+10 עלים בונוס'
+        desc: gained === 1 ? 'עלה בונוס אחד' : '+' + gained + ' עלים בונוס'
       });
       // Add bonus directly (not via addLeaves to avoid recursion)
-      if (GC._lid) {
-        const cur = parseInt(localStorage.getItem('ls' + GC._lid) || '0');
-        GC._lv = Math.min(cur + 10, GC.LESSON_MAX?.[GC._lid] ?? Infinity);
-        localStorage.setItem('ls' + GC._lid, GC._lv);
-        GC._syncLeafDisplay();
-      }
+      GC._lv = cur + gained;
+      localStorage.setItem('ls' + GC._lid, GC._lv);
+      GC._syncLeafDisplay();
       GC.playSound('achievement');
     }
   }
@@ -938,9 +946,10 @@ GC.completeSideQuest = function(id) {
 // ── HOOK: pulse PlantTwin & play sound on every addLeaves call ─────────────
 const _addLeavesBase = GC.addLeaves.bind(GC);
 GC.addLeaves = function(n, axis) {
-  _addLeavesBase(n, axis);
-  GC.playSound('leaf');
-  GC._pulsePlantTwin();
+  if (_addLeavesBase(n, axis)) {
+    GC.playSound('leaf');
+    GC._pulsePlantTwin();
+  }
   GC._checkAchievements();
   GC._lastInteraction = Date.now();
   if (window.GC_SYNC) GC_SYNC.scheduleSync();

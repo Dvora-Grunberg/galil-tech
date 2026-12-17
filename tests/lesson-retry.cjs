@@ -264,6 +264,35 @@ async function practice(track,n,expected){
     return expected;
   } finally {a.close()}
 }
+async function fullScorePractice(){
+  // Legacy completed lesson with no stored answers. The first guess grants
+  // participation credit, even when incorrect, and is still correctable.
+  let a=await open('elementary',1,{ls1:'50',lesson1_completed:'1'});
+  try{
+    a.d.querySelector('#ladder-opts [data-ok="0"]').click();
+    assert.equal(text(a.d.getElementById('lc')),'50','the header must never flash 51');
+    assert.equal(score(a,1),50);
+    assert.equal(list('elementary',a.cache())[0].label,'לתקן תשובות');
+    const saved=a.cache();
+    a.close();a=await open('elementary',1,saved,null,retry);
+    buttons(a).find(b=>text(b)==='500').click();
+    assert.equal(score(a,1),50);
+    assert(!list('elementary',a.cache())[0].retry);
+    const corrected=a.cache();
+    a.close();a=await open('elementary',1,corrected);
+    assert(a.d.querySelector('.gc-ladder-history .gc-corrected'));
+    assert.equal(text(a.d.getElementById('lc')),'50');
+  }finally{a.close()}
+  // Original bonuses can exceed the base goal but not the storage cap.
+  for(const track of ['elementary','middle']){
+    a=await open(track,2,{ls2:'64',lesson2_completed:'1'});
+    try{
+      a.w.addLv(5);a.w.addLv(5);
+      assert.equal(score(a,2),65);
+      assert.equal(text(a.d.getElementById('lc')),'65');
+    }finally{a.close()}
+  }
+}
 async function mixed(){
   let a=await open('elementary',1,{ls1:'40'});
   try{
@@ -290,6 +319,7 @@ async function mixed(){
 }
 
 (async()=>{
+  await fullScorePractice();
   await edgeCases();
   await mixed();
   let practiceCount=0;
