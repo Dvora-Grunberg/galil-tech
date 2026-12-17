@@ -548,7 +548,7 @@
           <p class="text-green-400">pH: <span class="text-red-400">4.1</span> 🔴 | EC: <span class="text-white">1.8</span> ✅ | טמפ': <span class="text-white">22°C</span> ✅</p>
         </div>
         <p class="font-bold mb-3">מה הבעיה ומה לעשות?</p>
-        <div class="grid grid-cols-2 gap-2" id="q-sc1">
+        <div class="grid grid-cols-2 gap-2" id="q-sc1" data-retry-context="המדידות הן pH של 4.1, מוליכות חשמלית (EC) של 1.8 וטמפרטורה של 22 מעלות.">
           <div class="sc-opt" onclick="pickSc(1,this,true)">pH חומצי מדי – הצמח לא יכול לספוג מינרלים. הוסף pH UP</div>
           <div class="sc-opt" onclick="pickSc(1,this,false)">EC נמוך – הצמח רעב. הוסף דשן</div>
           <div class="sc-opt" onclick="pickSc(1,this,false)">טמפ' גבוהה – קרר את המים</div>
@@ -562,7 +562,7 @@
           <p class="text-green-400">pH: <span class="text-white">6.0</span> ✅ | EC: <span class="text-red-400">0.6</span> 🔴 | לחות: <span class="text-white">65%</span> ✅ | אור: <span class="text-white">500 lux</span> ✅</p>
         </div>
         <p class="font-bold mb-3">מה הבעיה?</p>
-        <div class="grid grid-cols-2 gap-2" id="q-sc2">
+        <div class="grid grid-cols-2 gap-2" id="q-sc2" data-retry-context="המדידות הן pH של 6.0, מוליכות חשמלית (EC) של 0.6, לחות של 65% ועוצמת אור של 500 לוקס.">
           <div class="sc-opt" onclick="pickSc(2,this,false)">הכל תקין</div>
           <div class="sc-opt" onclick="pickSc(2,this,true)">EC נמוך מדי – הצמח רעב. עלים בהירים בקרוב!</div>
           <div class="sc-opt" onclick="pickSc(2,this,false)">pH בעיה</div>

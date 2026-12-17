@@ -98,7 +98,7 @@
 
     <div class="bg-white border-2 border-gray-100 rounded-2xl p-5 mb-4">
       <p class="font-bold text-lg mb-3">❓ כמה כסף נשאר לנועה אחרי שהחזירה את מה שקנתה?</p>
-      <div class="grid grid-cols-3 gap-3" id="lm1">
+      <div class="grid grid-cols-3 gap-3" id="lm1" data-retry-context="נועה קנתה לימונים וסוכר ב-10 ₪ ומכרה לימונדה ב-15 ₪.">
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,true,'lm1')" data-correct="true">5 ₪</div>
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,false,'lm1')">25 ₪</div>
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,false,'lm1')">10 ₪</div>
@@ -140,7 +140,7 @@
 
     <div class="bg-white border-2 border-gray-100 rounded-2xl p-5 mb-4">
       <p class="font-bold text-lg mb-3">❓ כמה עולה הכל ביחד?</p>
-      <div class="grid grid-cols-3 gap-3" id="c1">
+      <div class="grid grid-cols-3 gap-3" id="c1" data-retry-context="זרעים עולים 10 ₪, המים עולים 5 ₪ והדשן עולה 5 ₪.">
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,false,'c1')">15 ₪</div>
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,true,'c1')" data-correct="true">20 ₪</div>
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,false,'c1')">25 ₪</div>

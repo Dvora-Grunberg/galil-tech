@@ -11,6 +11,111 @@
   const all = (selector, node = document) => Array.from(node.querySelectorAll(selector));
   const own = (obj, name) => Object.prototype.hasOwnProperty.call(obj, name);
   const record = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const requested = new URLSearchParams(location.search).get('retry') === '1';
+  if (requested) document.documentElement.classList.add('gc-retry-loading');
+
+  // A cycle moves every answer out of its original slot, including the right one.
+  // If the same shuffle comes up twice in a row, use its inverse.
+  function shuffleAnswers(question) {
+    const original = question.answers, order = original.slice();
+    for (let i = order.length - 1; i > 0; --i) {
+      const j = Math.floor(Math.random() * i);
+      [order[i],order[j]] = [order[j],order[i]];
+    }
+    if (question.lastOrder && order.every((a,i) => a === question.lastOrder[i])) {
+      question.lastOrder = original.map(answer => original[order.indexOf(answer)]);
+    } else question.lastOrder = order;
+    return question.lastOrder;
+  }
+
+  // Keep the annotated lesson intact behind an opaque, modal view. Construct
+  // fresh buttons from plain text; never copy the marked nodes or their handlers.
+  function retryView(pending, answer) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'gc-retry';
+    dialog.setAttribute('aria-labelledby','gc-retry-title');
+    const part = (tag, cls, text = '') => {
+      const el = document.createElement(tag);
+      el.className = cls; el.textContent = text; dialog.appendChild(el);
+      return el;
+    };
+    const counter = part('p','gc-retry-counter');
+    const title = part('h2','gc-retry-title'); title.id = 'gc-retry-title'; title.tabIndex = -1;
+    const context = part('div','gc-retry-context');
+    const options = part('div','gc-retry-options');
+    const status = part('p','gc-retry-status'); status.setAttribute('role','status');
+    const next = part('button','gc-retry-next');
+    const close = part('button','gc-retry-exit','חזרה לשיעור');
+    const home = part('a','gc-retry-exit','לרשימת השיעורים');
+    home.href = (track === 'elementary' ? '../../' : '../') + 'index.html#lessons-section';
+    close.onclick = () => { if (dialog.close) dialog.close(); else dialog.remove(); };
+    dialog.onclose = () => dialog.remove();
+    document.body.appendChild(dialog);
+    let queue, index, gained = 0, solved = 0;
+    function begin() {
+      queue = pending(); index = 0;
+      show();
+    }
+    function show() {
+      const q = queue[index];
+      counter.textContent = 'ניסיון חוזר · שיעור ' + number;
+      context.replaceChildren(); options.replaceChildren(); status.textContent = '';
+      next.hidden = true;
+      if (q) {
+        counter.textContent += ' · שאלה ' + (index+1) + ' מתוך ' + queue.length;
+        title.textContent = q.prompt;
+        if (q.grid.dataset.retryContext) context.textContent = q.grid.dataset.retryContext;
+        const chart = q.grid.closest('.step-panel').querySelector('svg[data-retry-figure]');
+        if (chart) {
+          const copy = chart.cloneNode(true);
+          // Keep the reference to the chart's own arrowhead unique.
+          for (const marker of all('marker[id]', copy)) {
+            for (const line of all('[marker-end]',copy)) {
+              if (line.getAttribute('marker-end') === 'url(#' + marker.id + ')')
+                line.setAttribute('marker-end','url(#retry-' + marker.id + ')');
+            }
+            marker.id = 'retry-' + marker.id;
+          }
+          context.appendChild(copy);
+        }
+        let answered = false;
+        for (const item of shuffleAnswers(q)) {
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.textContent = item.label;
+          btn.onclick = () => {
+            if (answered) return;
+            answered = true;
+            for (const b of options.children) b.disabled = true;
+            const result = answer(q,item);
+            if (result.error) { status.textContent = result.error; return; }
+            btn.classList.add(item.correct ? 'is-right' : 'is-wrong');
+            if (item.correct) {
+              solved++; gained += result.points;
+              status.textContent = result.points === 1 ? 'נכון! נוסף עלה אחד 🌿' :
+                result.points ? 'נכון! נוספו ' + result.points + ' עלים 🌿' : 'נכון! כל העלים כבר אצלכם.';
+            } else status.textContent = 'עדיין לא. אפשר לנסות שוב בסוף הסבב.';
+            next.hidden = false;
+            next.textContent = index + 1 < queue.length ? 'לשאלה הבאה' : 'לסיכום';
+            next.onclick = () => { index++; show(); };
+            next.focus();
+          };
+          options.appendChild(btn);
+        }
+      } else {
+        const more = pending().length;
+        title.textContent = more ? 'סיימתם את הסבב' : 'סיימתם את הניסיון החוזר!';
+        status.textContent = (solved === 1 ? 'תיקנתם תשובה אחת' : 'תיקנתם ' + solved + ' תשובות') +
+          (gained === 1 ? ' וקיבלתם עלה אחד 🌿' : ' וצברתם ' + gained + ' עלים 🌿');
+        if (more) {
+          next.textContent = 'לנסות שוב'; next.onclick = begin; next.hidden = false;
+        }
+      }
+      dialog.scrollTop = 0; title.focus();
+    }
+    if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open','');
+    begin();
+  }
+
   function account() {
     const id = window.GC_ID && GC_ID.getIdentity();
     return id ? JSON.stringify([id.school, id.className, id.code, id.track || 'middle']) : 'guest';
@@ -19,9 +124,12 @@
   function start() {
     const panels = all('.step-panel[id^="step-"]').sort((a,b) => +a.id.slice(5) - +b.id.slice(5));
     const total = panels.length, dots = byId('dots');
-    if (!dots || total < 2) return;
+    if (!dots || total < 2) {
+      document.documentElement.classList.remove('gc-retry-loading');
+      return;
+    }
     const owner = account();
-    let state, edited = false;
+    let state, edited = false, needsIndex = false;
     const current = () => panels.findIndex(el => el.classList.contains('active')) + 1;
     const forward = panels.map((panel, i) => all('button[onclick]',panel).find(b => {
       const action = b.getAttribute('onclick').replace(/\s/g,'');
@@ -32,6 +140,7 @@
       const done = GC.wasLessonDone(track, number);
       state = {
         done, reached: done ? total : Math.min(total-1, Math.max(1, Number(prior.reached) || 1)),
+        updated: prior.updated, retry: record(prior.retry),
         choices: record(prior.choices), fields: record(prior.fields), matches: record(prior.matches),
         ready: record(prior.ready), awards: record(prior.awards)
       };
@@ -49,6 +158,7 @@
         passport.lessonProgress[key] = state;
         localStorage.setItem('passport1', JSON.stringify(passport));
         if (window.GC_SYNC) GC_SYNC.scheduleSync();
+        return true;
       } catch (error) {
         note.textContent = 'לא הצלחנו לשמור את ההתקדמות במכשיר הזה. פנו למורה לפני היציאה.';
       }
@@ -80,6 +190,7 @@
         if (i + 1 === active) btn.setAttribute('aria-current','step'); else btn.removeAttribute('aria-current');
         if (forward[i] && (i + 1 < state.reached || state.ready[i+1])) forward[i].classList.remove('hidden');
       });
+      retryButton.hidden = !pending().length;
       note.textContent = state.done ? 'השיעור הושלם. אפשר לעבור לכל שלב בלחיצה על המספר שלו.'
         : state.reached > 1 ? 'אפשר לחזור לכל שלב שכבר פתחתם.' : '';
     }
@@ -120,7 +231,9 @@
       else if (actions.has(fn)) group += ':' + signature(source + (fn === 'openNeed' ? el.textContent : ''));
       else if (!changeable.has(fn)) return null;
       const token = signature(source + '|' + (fn === 'rateStar' || actions.has(fn) ? '' : el.textContent));
-      const entry = {fn, group, token, ladder};
+      const graded = ['ansQ','pickQ','pickSc'].includes(fn) && !/^ansQ:q-code[12]$/.test(group);
+      const correct = graded && args[fn === 'ansQ' ? 1 : 2] === 'true';
+      const entry = {fn, group, token, ladder, graded, correct};
       if (!ladder) controls.set(el,entry);
       return entry;
     }
@@ -143,7 +256,7 @@
         // Keep the previous attempt on screen until a new choice is made.
         const question = el.closest('[data-retry]');
         if (!question) {
-          if (el.closest('[data-done]') || el.classList.contains('locked')) {
+          if (item.graded || el.closest('[data-done]') || el.classList.contains('locked')) {
             e.stopImmediatePropagation(); return;
           }
         } else for (const old of all('.gc-picked',question)) {
@@ -153,9 +266,104 @@
       }
       if (fn === 'showDay') delete state.choices[group]; // both days matter, retain order
       state.choices[group] = token;
+      if (item.graded && !item.correct && questions.has(group)) state.retry[group] = 'missed';
       mark(el,item);
       persist();
+      if (state.done && item.graded) retryButton.hidden = !pending().length;
     }
+    // Only a scored multiple-choice question can be retried for leaves.
+    // A vote, a prediction rewarded for participation, or an unfinished task
+    // must never generate an improvement link. The code blanks in lesson 8
+    // require a correct answer in the original lesson and stay there.
+    const questions = new Map();
+    function indexQuestions() {
+      questions.clear();
+      for (const el of all('.step-panel [onclick]')) {
+        const item = choice(el);
+        if (!item?.graded) continue;
+        const {group,token,correct} = item;
+        const grid = el.parentElement;
+        if (!questions.has(group)) {
+          let prompt = grid.previousElementSibling;
+          // Several lessons put a hint between the prompt and the answer grid.
+          if (prompt && !prompt.textContent.includes('?') && prompt.previousElementSibling?.matches('p'))
+            prompt = prompt.previousElementSibling;
+          const ten = item.fn !== 'ansQ' ||
+            (track === 'middle' && number === 5 && !group.startsWith('ansQ:bq_'));
+          questions.set(group,{group,grid,prompt:prompt?.textContent.trim(),points:ten ? 10 : 5,answers:[]});
+        }
+        questions.get(group).answers.push({token,correct,label:el.textContent.trim()});
+      }
+      // Validate old answer identifiers against what is actually on this page,
+      // including the restored pair of bonus questions, before offering a retry.
+      const prior = state.retry;
+      state.retry = {};
+      for (const [group,q] of questions) {
+        if (!q.prompt || q.answers.length < 2 || q.answers.filter(a => a.correct).length !== 1) {
+          questions.delete(group); continue;
+        }
+        const original = q.answers.find(a => a.token === state.choices[group]);
+        if (original && !original.correct) {
+          state.retry[group] = prior[group] === 'corrected' ? 'corrected' : 'missed';
+          if (state.retry[group] === 'corrected') markCorrection(q);
+        }
+      }
+      return Object.keys(prior).length !== Object.keys(state.retry).length ||
+        Object.keys(state.retry).some(group => prior[group] !== state.retry[group]);
+    }
+    function markCorrection(q) {
+      if (q.grid.nextElementSibling?.classList.contains('gc-corrected')) return;
+      const msg = document.createElement('p');
+      msg.className = 'gc-corrected';
+      msg.textContent = 'זו הבחירה הראשונה שלכם. בניסיון החוזר עניתם נכון ✓';
+      q.grid.after(msg);
+    }
+    function pending() {
+      if (account() !== owner || !GC.canRetryLesson(track,number,state)) return [];
+      return Array.from(questions.values()).filter(q => state.retry[q.group] === 'missed');
+    }
+    const score = () => Number(localStorage.getItem('ls' + number) || 0);
+    // Some older lessons keep a top-level "let lv" in addition to GC._lv.
+    // A later save must start at the synchronized score, including corrections.
+    function syncCounters() {
+      const total = score();
+      if (!Number.isFinite(total)) return;
+      if (typeof lv === 'number') lv = total;
+      GC._lid = number; GC._lv = total; GC._syncLeafDisplay();
+      if (byId('fl')) byId('fl').textContent = '🌿 ' + total;
+    }
+    function answerRetry(q,item) {
+      const live = GC.getLessonRecord(track,number);
+      if (account() !== owner || !state.done || state.retry[q.group] !== 'missed' ||
+          live?.choices?.[q.group] !== state.choices[q.group] ||
+          live?.retry?.[q.group] === 'corrected' || live?.updated !== state.updated) {
+        return {error:'ההתקדמות השתנתה. חזרו לרשימת השיעורים ופתחו את השיעור מחדש.'};
+      }
+      if (!item.correct) return {points:0};
+      // Record the correction first. Never replay the original click handler,
+      // which can also unlock panels, fire combo bonuses or save a form.
+      const before = score(), goal = GC.LESSON_GOALS[track][number];
+      const points = Math.min(q.points,Math.max(0,goal - before));
+      state.retry[q.group] = 'corrected';
+      if (!persist()) {
+        state.retry[q.group] = 'missed';
+        return {error:'התיקון לא נשמר. פנו למורה לפני היציאה.'};
+      }
+      if (points) {
+        localStorage.setItem('ls' + number, String(before + points));
+        syncCounters();
+      }
+      markCorrection(q); paint();
+      return {points};
+    }
+    const retryButton = document.createElement('button');
+    retryButton.className = 'gc-improve'; retryButton.type = 'button';
+    retryButton.textContent = 'ניסיון חוזר'; retryButton.hidden = true;
+    retryButton.onclick = () => {
+      if (pending().length && !document.querySelector('.gc-retry[open]')) retryView(pending,answerRetry);
+    };
+    note.after(retryButton);
+
     // The first elementary activity replaces the question in place at each rung.
     // Reconstruct its reached rung and keep a readable history of earlier guesses.
     function restoreLadder() {
@@ -282,6 +490,8 @@
             Number(localStorage.getItem('gc_qseed_' + number)) !== state.bonusSeed) {
           GC.injectBonusQuestions(number,'bonus-q-' + number);
         }
+        needsIndex = indexQuestions();
+        syncCounters();
         restoreFields();
         restoreMatches();
         restoreChoices();
@@ -304,7 +514,6 @@
       window[method] = function(...args) {
         if (GC.restoringLesson) return action.apply(this,args);
         if (account() !== owner) return;
-        const score = () => Number(localStorage.getItem('ls' + number) || 0);
         const before = score(), local = window.addLv, shared = GC.addLeaves;
         if (state.awards[method]) window.addLv = GC.addLeaves = () => {};
         try { return action.apply(this,args); }
@@ -340,7 +549,19 @@
     // A direct lesson link can resolve the initial student row after DOM ready.
     // Do not replace something the student has already started editing.
     const before = GC.getLessonRecord(track,number)?.updated;
-    if (window.GC_SYNC && GC_SYNC.initialPull) GC_SYNC.initialPull.then(() => {
+    const ready = window.GC_SYNC?.initialPull || Promise.resolve();
+    // A delayed connection should not leave the lesson blank. The local
+    // history is still usable, and a later pull can supply any missing answers.
+    let launched = false;
+    function openRequestedRetry() {
+      if (requested && !launched && pending().length) {
+        launched = true;
+        retryButton.onclick();
+      }
+      document.documentElement.classList.remove('gc-retry-loading');
+    }
+    const fallback = requested ? setTimeout(openRequestedRetry,4000) : null;
+    ready.then(() => {
       if (edited || owner !== account()) return;
       const remote = GC.getLessonRecord(track,number);
       if (before == null && (remote || GC.wasLessonDone(track,number) !== state.done)) restore();
@@ -351,6 +572,11 @@
       else for (const el of fields.keys()) {
         if (el.dataset.answerKey && !el.value) el.value = GC.getOpenAnswer(el.dataset.answerKey);
       }
+      syncCounters(); paint();
+      if (needsIndex && state.done) persist();
+    }).finally(() => {
+      clearTimeout(fallback);
+      openRequestedRetry();
     });
   }
   document.addEventListener('DOMContentLoaded',start,{once:true});

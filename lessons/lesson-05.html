@@ -753,7 +753,8 @@ function ansQ(el,ok,id){
   el.parentElement.querySelectorAll('.quiz-opt').forEach(o=>{o.style.pointerEvents='none';o.classList.add('done');});
   el.classList.add(ok?'correct':'wrong');
   if(!ok)el.parentElement.querySelectorAll('.quiz-opt').forEach(o=>{if(o.onclick?.toString().includes('true'))o.classList.add('correct');});
-  const fb=document.getElementById('fb-'+id);const d=FB[id];
+  const fb=document.getElementById('fb-'+id);
+  const d=FB[id] || (id.startsWith('bq_5_') && {ok:'נכון! +5 עלים 🌿',fail:'התשובה הנכונה מסומנת בירוק.',lv:5});
   if(!fb||!d)return;
   fb.classList.remove('hidden');
   fb.className=(ok?'mt-3 rounded-xl p-4 text-sm bg-green-50 border border-green-300':'mt-3 rounded-xl p-4 text-sm bg-orange-50 border border-orange-300');

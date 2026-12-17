@@ -8,7 +8,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 const identity = {name:'דוגמה בדיקה',code:'0000',school:'דוגמה',className:'ד1',track:'middle'};
 const base = {gc_identity:JSON.stringify(identity)};
 const errors = [];
-async function open(track,n,store={},remote) {
+async function open(track,n,store={},remote,search='') {
   const file = (track==='elementary'?'elementary/':'')+'lessons/lesson-'+String(n).padStart(2,'0')+'.html';
   let html=read(file).replace(/<script [^>]*src="([^"]+)"[^>]*><\/script>/g,(_,file)=>{
     const src=file.replace(/^(\.\.\/)+/,'');
@@ -17,7 +17,7 @@ async function open(track,n,store={},remote) {
   const log=new VirtualConsole();
   log.on('jsdomError',e=>errors.push(file+' '+(e.detail?.stack||e.message).split('\n').slice(0,2).join(' ')));
   const posts=[];
-  const dom = new JSDOM(html,{url:'https://demo.invalid/'+file,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:log,
+  const dom = new JSDOM(html,{url:'https://demo.invalid/'+file+search,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:log,
     beforeParse(w){
       w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
       w.HTMLCanvasElement.prototype.getContext=()=>new Proxy({},{get:()=>()=>{}});

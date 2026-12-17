@@ -190,7 +190,8 @@ function ansQ(el, correct, qid) {
     fb.textContent = correct ? '✅ מצוין! +5 עלים 🌿' : '❌ לא בדיוק – תשובה נכונה מסומנת בירוק';
     fb.classList.remove('hidden');
   }
-  if (correct && !GC.restoringLesson) GC.addLeaves(GC.POINTS.quiz_correct || 5, 'K');
+  // Use the lesson's own counter (notably for bonus questions in 6 and 7).
+  if (correct && !GC.restoringLesson) addLv(GC.POINTS.quiz_correct || 5);
   // Run lesson-registered cascade
   const casc = GC._cascades[qid];
   if (casc) casc(correct);
@@ -496,6 +497,26 @@ GC.bindOpenAnswers = function() {
   });
 };
 
+// The home page needs these targets without running the points configuration's
+// storage cleanup. Elementary lesson totals differ from the original track.
+GC.LESSON_GOALS = {
+  elementary: { 1: 50, 2: 45, 3: 45, 4: 45 },
+  // Lessons 5–7 include two questions per visit, not the entire bonus bank.
+  middle: {
+    1: 50, 2: 65, 3: 65, 4: 75, 5: 136, 6: 120, 7: 142,
+    8: 85, 9: 65, 10: 50, 11: 55, 12: 55, 13: 65,
+    14: 75, 15: 55, 16: 55, 17: 55,
+  }
+};
+GC.canRetryLesson = function(track, n, row = GC.getLessonRecord(track,n)) {
+  const goal = GC.LESSON_GOALS[track]?.[n];
+  const score = Number(localStorage.getItem('ls' + n) || 0);
+  return row?.done === true && score >= 0 && score < goal &&
+    Object.keys(row.retry || {}).some(group =>
+      row.retry[group] === 'missed' && row.choices?.[group] &&
+      /^(ansQ|pickQ|pickSc):/.test(group));
+};
+
 // Keys follow the actual lesson URL. Some elementary accounts still carry a
 // legacy "middle" track on the server. Class-wide access is not completion.
 GC.getLessonRecord = function(track, n) {
@@ -575,7 +596,7 @@ ansQ = function(el, correct, qid) {
     // Call base — it adds `base` points
     _ansQBase(el, correct, qid);
     // Add bonus on top if combo > 1
-    if (bonus > 0) GC.addLeaves(bonus, 'K');
+    if (bonus > 0) addLv(bonus);
     if (GC._combo >= 3) GC._showComboToast(GC._combo, mult);
   } else {
     GC._combo = 0;
@@ -943,22 +964,22 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
     if (document.getElementById('gc-session-end-banner')) return;
     if (!(window.GC_ID && GC_ID.getIdentity && GC_ID.getIdentity())) return;
     const earned = parseInt(localStorage.getItem('ls' + lessonNum) || '0', 10);
-    const max = window.GC && GC.LESSON_MAX && GC.LESSON_MAX[lessonNum];
-    const mastered = !max || earned >= max; // בלי GC.LESSON_MAX טעון - לא חוסמים, רק לא בודקים
+    const isElementary = location.pathname.indexOf('/elementary/') !== -1;
+    const max = GC.LESSON_GOALS[isElementary ? 'elementary' : 'middle'][lessonNum];
+    const mastered = max && earned >= max;
     const b = document.createElement('div');
     b.id = 'gc-session-end-banner';
     b.style.cssText = 'position:fixed;bottom:10px;right:10px;z-index:9998;background:linear-gradient(135deg,#166534,#15803d);color:white;font-family:Heebo,sans-serif;font-size:.78rem;padding:10px 14px;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.2);direction:rtl;max-width:220px;line-height:1.5;';
     // השיעור הבא כבר נפתח (ראה check למטה). מקסימום העלים = גיימיפיקציה בלבד, לא חסם.
     // elementary/lessons/ יושב שתי רמות מתחת לשורש (lessons/ - רמה אחת). שיעורי היסודי
     // הבאים עוד לא נבנו - לכן שם לא מכריזים "שיעור N+1 נפתח".
-    const isElementary = location.pathname.indexOf('/elementary/') !== -1;
     const homeLink = '<a href="' + (isElementary ? '../../' : '../') + 'index.html#lessons-section" style="color:#d9f99d;font-weight:900;">לדף השיעורים ←</a>';
     const nextLine = (lessonNum < 17 && !isElementary)
       ? '🔓 שיעור ' + (lessonNum + 1) + ' נפתח! ' + homeLink
       : homeLink;
     const head = mastered
       ? '🏆 <b>כל הכבוד, עשיתם את המקסימום!</b>'
-      : '🏁 <b>סיימתם את השיעור!</b><br>צברתם ' + earned + '/' + max + ' עלים - אפשר לחזור ולהשלים מתי שרוצים.';
+      : '🏁 <b>סיימתם את השיעור!</b><br>צברתם ' + earned + (max ? '/' + max : '') + ' עלים.';
     b.innerHTML = '<span id="gc-se-close" style="float:left;cursor:pointer;opacity:.7;padding-inline-start:6px;">✕</span>' +
       head + '<br>' + nextLine +
       '<br><span id="gc-se-btn" style="text-decoration:underline;cursor:pointer;opacity:.85;">🔄 לפנות את המחשב לתלמיד/ה הבא/ה</span>';

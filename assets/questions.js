@@ -77,7 +77,7 @@ GC.injectBonusQuestions = function(lessonId, containerId) {
     block.innerHTML = `<p class="font-bold text-sm mb-3">${q.q}</p>
       <div class="grid gap-2">
         ${q.opts.map((opt, oi) =>
-          `<div class="quiz-opt p-3 text-sm" onclick="ansQ(this,${oi===q.ans},'${qid}')">
+          `<div class="quiz-opt p-3 text-sm" data-correct="${oi===q.ans}" onclick="ansQ(this,${oi===q.ans},'${qid}')">
             ${opt}
           </div>`
         ).join('')}

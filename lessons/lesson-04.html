@@ -198,7 +198,7 @@
     <!-- Q after budget -->
     <div id="q-budget-wrap" class="reveal bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-4">❓ אם ה-pH יוצא מאיזון ו-5 שתילים מתים — כמה כסף הפסדנו?</p>
-      <div class="grid grid-cols-4 gap-3" id="q-budget-q">
+      <div class="grid grid-cols-4 gap-3" id="q-budget-q" data-retry-context="כל שתיל שנמכר מכניס 10 ₪. חשבו את ההכנסה שלא תתקבל.">
         <div class="quiz-opt p-3 text-center text-xl font-black" onclick="ansQ(this,false,'q-budget-q')">5 ₪</div>
         <div class="quiz-opt p-3 text-center text-xl font-black" onclick="ansQ(this,false,'q-budget-q')">15 ₪</div>
         <div class="quiz-opt p-3 text-center text-xl font-black" onclick="ansQ(this,true,'q-budget-q')" data-correct="true">50 ₪ (5×10 ₪ שלא יתקבלו)</div>
@@ -310,7 +310,7 @@
 
     <div class="bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-4">❓ מה הלקח הכלכלי הגדול ביותר מהתרחיש הזה?</p>
-      <div class="grid gap-3" id="q-scenario">
+      <div class="grid gap-3" id="q-scenario" data-retry-context="ביום שני התגלתה מחלה ב-5 שתילים. טיפול מידי הציל את כולם. בהמתנה ליום שישי המחלה הגיעה ל-50 שתילים.">
         <div class="quiz-opt p-4 text-sm" onclick="ansQ(this,false,'q-scenario')">תמיד לנסות לחסוך על חומרי טיפול</div>
         <div class="quiz-opt p-4 text-sm" onclick="ansQ(this,true,'q-scenario')" data-correct="true">גילוי מוקדם שווה כסף: מה שעולה 0 ₪ לטפל ביום שני עולה מאות ₪ ביום שישי</div>
         <div class="quiz-opt p-4 text-sm" onclick="ansQ(this,false,'q-scenario')">עדיף לא לגדל כמות גדולה של שתילים</div>
