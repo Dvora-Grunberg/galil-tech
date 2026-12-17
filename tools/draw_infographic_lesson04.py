@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Original 'hand-drawn infographic' backgrounds for lesson 4 (middle school), slides 2 and 5.
+"""Original 'hand-drawn infographic' backgrounds for lesson 4 (middle school), slides 2 to 5.
 Paper background, ink outlines with a slight wobble, muted palette. No text in the image:
 the Hebrew text is placed by slidekit on top (stays editable and RTL-correct).
 Usage: python tools/draw_infographic_lesson04.py presentations/assets/img"""
@@ -99,12 +99,110 @@ def costs():
     im.resize((W // S, H // S), Image.LANCZOS).save(OUT + '/ig-costs.jpg', quality=92)
 
 
+def beetle(d, x, y):
+    """A cartoon beetle rubbing its hands over the crates, with a sly look."""
+    # legs
+    for k in (-1, 1):
+        for j in range(3):
+            line(d, [(x + k * sx(60), y + sx(10 + j * 28)), (x + k * sx(110), y + sx(25 + j * 34)), (x + k * sx(125), y + sx(60 + j * 34))], w=6)
+    ell(d, [x - sx(85), y - sx(40), x + sx(85), y + sx(120)], (122, 92, 62), w=6)        # body
+    line(d, [(x, y - sx(30)), (x, y + sx(115))], w=4)                                     # wing split
+    for sp in [(-40, 20), (35, 45), (-30, 80), (40, 90)]:
+        d.ellipse([x + sx(sp[0] - 10), y + sx(sp[1] - 10), x + sx(sp[0] + 10), y + sx(sp[1] + 10)], fill=(80, 58, 38))
+    ell(d, [x - sx(60), y - sx(120), x + sx(60), y - sx(20)], (150, 112, 74), w=6)        # head
+    for k in (-1, 1):                                                                     # antennae
+        line(d, [(x + k * sx(25), y - sx(115)), (x + k * sx(55), y - sx(185)), (x + k * sx(85), y - sx(190))], w=5)
+        d.ellipse([x + k * sx(85) - sx(10), y - sx(200), x + k * sx(85) + sx(10), y - sx(180)], fill=INK)
+    for k in (-1, 1):                                                                     # half-closed, sly eyes
+        ex = x + k * sx(24)
+        ell(d, [ex - sx(18), y - sx(92), ex + sx(18), y - sx(60)], (255, 255, 255), w=4)
+        d.ellipse([ex - sx(6) + k * sx(6), y - sx(80), ex + sx(6) + k * sx(6), y - sx(68)], fill=INK)
+        d.polygon([(ex - sx(20), y - sx(94)), (ex + sx(20), y - sx(94)), (ex + sx(20), y - sx(78)), (ex - sx(20), y - sx(82) - k * sx(4))], fill=(150, 112, 74))
+        line(d, [(ex - sx(20), y - sx(82) - k * sx(4)), (ex + sx(20), y - sx(78))], w=4)
+    d.arc([x - sx(30), y - sx(70), x + sx(30), y - sx(35)], 10, 170, fill=INK, width=sx(5))  # grin
+    # little hands rubbing together in front
+    line(d, [(x - sx(70), y + sx(5)), (x - sx(18), y + sx(40))], w=7)
+    line(d, [(x + sx(70), y + sx(5)), (x + sx(18), y + sx(40))], w=7)
+    ell(d, [x - sx(30), y + sx(28), x + sx(30), y + sx(58)], (150, 112, 74), w=4)
+    for a_ in (-1, 1):                                                                    # "rub" marks
+        line(d, [(x + a_ * sx(45), y + sx(60)), (x + a_ * sx(60), y + sx(75))], w=3, col=TERRA)
+
+
+# ---------- slide 3: grandma's garden or a farmer ----------
+def garden_vs_field():
+    im = paper(); d = ImageDraw.Draw(im)
+    ground = sx(640)
+    mid = W // 2
+    # right: grandma's garden
+    d.rectangle([mid, ground, W, H], fill=(226, 214, 186))
+    line(d, [(mid + sx(40), ground), (W - sx(40), ground)], w=5)
+    for k in range(9):                                     # picket fence
+        fx = mid + sx(90 + k * 90)
+        poly(d, [(fx, ground), (fx + sx(40), ground), (fx + sx(40), ground - sx(130)), (fx + sx(20), ground - sx(160)), (fx, ground - sx(130))], (250, 248, 240), w=4)
+    line(d, [(mid + sx(70), ground - sx(90)), (W - sx(70), ground - sx(90))], w=5)
+    fx = mid + sx(330)                                     # sunflower
+    line(d, [(fx, ground), (fx, ground - sx(290))], w=8, col=GREEN, amp=1)
+    ell(d, [fx - sx(10), ground - sx(170), fx + sx(80), ground - sx(130)], LEAF, w=4)
+    for t in range(12):
+        a_ = 2 * math.pi * t / 12
+        px, py = fx + sx(62) * math.cos(a_), ground - sx(320) + sx(62) * math.sin(a_)
+        ell(d, [px - sx(26), py - sx(26), px + sx(26), py + sx(26)], OCHRE, w=3)
+    ell(d, [fx - sx(42), ground - sx(362), fx + sx(42), ground - sx(278)], BROWN, w=4)
+    px_ = mid + sx(640)                                    # flower pot
+    poly(d, [(px_ - sx(70), ground - sx(120)), (px_ + sx(70), ground - sx(120)), (px_ + sx(50), ground), (px_ - sx(50), ground)], TERRA)
+    for k in (-35, 0, 35):
+        line(d, [(px_ + sx(k), ground - sx(120)), (px_ + sx(k * 1.4), ground - sx(200))], w=5, col=GREEN)
+        ell(d, [px_ + sx(k * 1.4) - sx(18), ground - sx(225), px_ + sx(k * 1.4) + sx(18), ground - sx(190)], (230, 120, 140), w=3)
+    # left: the farmer's field
+    d.rectangle([0, ground, mid, H], fill=(233, 222, 196))
+    line(d, [(sx(40), ground), (mid - sx(40), ground)], w=5)
+    for r in range(5):                                     # rows going to the horizon
+        y = ground - sx(40 + r * 32)
+        for c in range(12 - r):
+            cx = sx(70 + r * 30) + c * sx(70 - r * 4)
+            if cx > mid - sx(70):
+                break
+            ell(d, [cx - sx(22 - r * 3), y - sx(22 - r * 3), cx + sx(22 - r * 3), y + sx(10 - r)], LEAF if (c + r) % 2 else GREEN, w=3)
+    tx = sx(760)                                           # price tag on a stake
+    line(d, [(tx, ground + sx(30)), (tx, ground - sx(300))], w=10, col=WOOD, amp=1)
+    poly(d, [(tx - sx(10), ground - sx(380)), (tx + sx(110), ground - sx(380)), (tx + sx(150), ground - sx(330)), (tx + sx(110), ground - sx(280)), (tx - sx(10), ground - sx(280))], (250, 236, 200))
+    d.ellipse([tx + sx(105), ground - sx(340), tx + sx(125), ground - sx(320)], fill=INK)
+    ell(d, [tx + sx(10), ground - sx(370), tx + sx(80), ground - sx(290)], OCHRE, w=4)   # coin
+    # dashed divider
+    for k in range(0, 400, 40):
+        line(d, [(mid, sx(230 + k)), (mid, sx(250 + k))], w=4, amp=1)
+    im.resize((W // S, H // S), Image.LANCZOS).save(OUT + '/ig-garden-field.jpg', quality=92)
+
+
+# ---------- slide 4: the cost card ----------
+def cost_card():
+    im = paper(); d = ImageDraw.Draw(im)
+    # tray of 30 seedlings (6 x 5) on the left
+    x0, y0, cw = sx(90), sx(360), sx(110)
+    poly(d, [(x0 - sx(30), y0 - sx(40)), (x0 + 6 * cw + sx(10), y0 - sx(40)), (x0 + 6 * cw + sx(10), y0 + 5 * sx(100)), (x0 - sx(30), y0 + 5 * sx(100))], (110, 120, 130))
+    for r in range(5):
+        for c in range(6):
+            cx, cy = x0 + c * cw + sx(30), y0 + r * sx(100) + sx(30)
+            d.ellipse([cx - sx(40), cy - sx(20), cx + sx(40), cy + sx(40)], fill=(120, 90, 60))
+            line(d, [(cx, cy + sx(10)), (cx, cy - sx(25))], w=4, col=GREEN)
+            ell(d, [cx - sx(34), cy - sx(45), cx, cy - sx(20)], LEAF, w=3)
+            ell(d, [cx, cy - sx(50), cx + sx(34), cy - sx(25)], LEAF, w=3)
+    # a paper receipt on the right, lower half (text is placed on it by the slide)
+    rx0, ry0, rx1, ry1 = sx(1130), sx(520), sx(1830), sx(1010)
+    zig = [(rx0 + k * sx(35), ry1 + (sx(18) if k % 2 else 0)) for k in range(int((rx1 - rx0) / sx(35)) + 1)]
+    poly(d, [(rx0, ry0), (rx1, ry0)] + [(rx1, ry1)] + zig[::-1], (255, 253, 246), w=5)
+    for y in (ry0 + sx(160), ry0 + sx(320)):
+        for k in range(0, rx1 - rx0 - sx(60), sx(30)):
+            line(d, [(rx0 + sx(30) + k, y), (rx0 + sx(45) + k, y)], w=3, col=(150, 150, 150), amp=0.5)
+    im.resize((W // S, H // S), Image.LANCZOS).save(OUT + '/ig-cost-card.jpg', quality=92)
+
+
 # ---------- slide 5: up to 40% of the harvest lost ----------
 def crates():
     im = paper(); d = ImageDraw.Draw(im)
     # crates on the left half: 2 rows x 5
     cw, ch = sx(150), sx(110)
-    x0, y0 = sx(70), sx(330)
+    x0, y0 = sx(70), sx(420)
     bad = {0, 1, 5, 6}  # 4 of 10, the ones on the far left
     for r in range(2):
         for c in range(5):
@@ -126,10 +224,11 @@ def crates():
                 cx, cy = x + cw - sx(30), y + ch - sx(20)
                 for t in range(5):
                     ell(d, [cx - sx(14) - t * sx(16), cy - sx(14), cx + sx(14) - t * sx(16), cy + sx(14)], (150, 190, 90), w=3)
+    beetle(d, sx(250), sx(235))
     # ink bracket under the 4 bad crates
     by = y0 + 2 * ch + sx(150)
     line(d, [(x0, by - sx(20)), (x0, by), (x0 + 2 * (cw + sx(18)) - sx(18), by), (x0 + 2 * (cw + sx(18)) - sx(18), by - sx(20))], w=5, col=TERRA)
     im.resize((W // S, H // S), Image.LANCZOS).save(OUT + '/ig-crates.jpg', quality=92)
 
 
-costs(); crates()
+costs(); garden_vs_field(); cost_card(); crates()
