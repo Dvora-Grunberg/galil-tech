@@ -48,6 +48,7 @@
     <!-- student nav -->
     <div class="student-only flex flex-wrap gap-2 text-sm font-bold items-center">
       <a href="#lessons-section" class="hover:text-lime-300">🌱 שיעורים</a>
+      <a href="passport.html" class="hover:text-lime-300">📔 דרכון השתיל שלי</a>
       <a href="#sims-section" class="hover:text-lime-300">🎮 סימולטורים</a>
       <a href="wall.html" class="hover:text-lime-300">🛠 קיר</a>
       <a href="leaves.html" class="hover:text-lime-300">🏆 עלים</a>
@@ -88,6 +89,7 @@
       </div>
       <div class="flex flex-wrap justify-center gap-4">
         <a id="hero-next-cta" href="#lessons-section" class="card bg-lime-500 hover:bg-lime-400 text-green-900 px-10 py-5 rounded-3xl text-xl font-black shadow-xl">🚀 לשיעורים</a>
+        <a href="passport.html" class="card bg-white border-2 border-white text-green-900 px-8 py-5 rounded-3xl text-lg font-bold shadow-lg">📔 דרכון השתיל שלי</a>
         <a href="#sims-section" class="card border-2 border-white/40 bg-white/10 text-white px-8 py-5 rounded-3xl text-lg font-bold">🎮 סימולטורים</a>
       </div>
     </div>
@@ -486,12 +488,9 @@ function nextAfterLastCompleted(){
 // core.js מקדם אותו ברגע שהשיעור הושלם - אין צורך להתנתק.
 function unlockedThrough(){ return Math.max(parseInt(localStorage.getItem('gc_unlocked_through')||'1',10)||1, nextAfterLastCompleted()); }
 function lessonUnlocked(n){ return n<=unlockedThrough(); }
-// הושלם = דגל completed. הדגלים נמחקים מקומית ביציאה (wipeLocalProgress) ולא נשמרים בגיליון,
-// לכן שיעור שלפני הנעילה ויש בו עלים נחשב גם הוא הושלם (חוזרים ממחשב אחר). שיעור שהמדריך/ה
-// פתח/ה ועוד לא נגעו בו (0 עלים) - לא מסומן כהושלם.
+// New records distinguish personal completion from a class-wide unlock.
 function lessonDone(n){
-  if(lessonCompletedFlag(n)) return true;
-  return n<unlockedThrough() && parseInt(localStorage.getItem('ls'+n)||'0',10)>0;
+  return GC.wasLessonDone(studentTrack(), n);
 }
 // מסלול לפי בית הספר של התלמיד/ה (data/roster.js, track). בלי זהות / בית ספר לא מוכר = חטיבה.
 function studentTrack(){
@@ -506,7 +505,7 @@ function lessonHref(n){
   if(studentTrack()==='elementary') return ELEMENTARY_READY.includes(n) ? 'elementary/lessons/lesson-'+lessonPad(n)+'.html' : null;
   return 'lessons/lesson-'+lessonPad(n)+'.html';
 }
-// השיעור הפתוח הנמוך ביותר שעוד לא הושלם (ושיש לו לומדה) - אליו מצביעים ה-CTA והטutorial
+// השיעור הפתוח הנמוך ביותר שעוד לא הושלם (ושיש לו לומדה) - אליו מצביע ה-CTA
 function nextLessonToDo(){
   for(let i=1;i<=17;i++){ if(lessonUnlocked(i) && !lessonDone(i) && lessonHref(i)) return i; }
   return null; // הכל הושלם / השאר עוד לא נבנו
@@ -536,13 +535,15 @@ function renderStudentLessons(){
       </div>`;
     }
     const isNext=l.n===next;
+    const retry=done && GC.retryLabel(studentTrack(),l.n);
     return `<div class="card bg-white rounded-2xl p-5 shadow border-t-4 ${border} relative flex flex-col${isNext?' ring-4 ring-lime-400':''}">
       ${done?'<div class="absolute top-2 left-2 bg-green-500 text-white text-xs font-black px-2 py-0.5 rounded-full">✅</div>':''}
       ${isNext?'<div class="absolute top-2 left-2 bg-lime-500 text-white text-xs font-black px-2 py-0.5 rounded-full">הבא בתור</div>':''}
       <a href="${href}" class="block flex-1">
         <p class="text-2xl mb-1">${l.icon}</p><p class="font-black">שיעור ${l.n}</p><p class="text-xs text-gray-500">${lessonEsc(l.sub)}</p>
-        <span class="text-xs ${done?'text-green-600':'text-lime-600'} font-bold">${done?'הושלם ✅ · אפשר לחזור':'פתוח - התחילו!'}</span>
+        <span class="text-xs ${done?'text-green-600':'text-lime-600'} font-bold">${done?'הושלם ✅':'פתוח - התחילו!'}</span>
       </a>
+      ${retry?`<a class="gc-improve" href="${href}?retry=1" aria-label="${retry} · שיעור ${l.n}">${retry}</a>`:''}
     </div>`;
   }).join('');
   const note=document.getElementById('lessons-progress-note');
@@ -557,6 +558,7 @@ function renderStudentLessons(){
 renderStudentLessons();
 // בחירת בית ספר במודל הכניסה קובעת את המסלול (יסודי/חטיבה) - מרנדרים מחדש את הקישורים
 window.addEventListener('gc:identity', renderStudentLessons);
+window.addEventListener('pageshow', e => { if(e.persisted) { renderStudentLessons(); renderHeroLeaves(); } });
 
 // ── HERO LEAVES ──
 // leaves_earned = סכום כל ה-ls{N} (מצטבר, קובע רמה, לעולם לא יורד)
@@ -579,27 +581,8 @@ if(window.GC_SYNC && typeof GC_SYNC.pullMine==='function' && window.GC_ID && GC_
   });
 }
 
-// ── TUTORIAL (מצב תלמיד בלבד) ───────────────────────────────────────────────
-// רץ פעם אחת (GC.Tutorial בודק gc_tutorial_home בעצמו). ממתין ל-window 'load'
-// ואז לסגירת מודל הזהות (#gc-id-modal, ראה assets/identity.js) - כמו בשיעור 1.
-function maybeStartHomeTutorial(){
-  if(sessionStorage.getItem('teacher')==='1') return; // מצב מורה - לא מריצים לתלמיד
-  if(localStorage.getItem('gc_tutorial_home')) return;
-  function ready(){
-    if(document.getElementById('gc-id-modal')){ setTimeout(ready,300); return; }
-    if(!window.GC || !GC.Tutorial) return;
-    const next=nextLessonToDo()||1; // השיעור הפתוח הנמוך ביותר שעוד לא הושלם
-    GC.Tutorial.start('home', [
-      { target: null, emoji: '🌱', wait: 'next',
-        text: 'פה הבית של גדלים למחר.' },
-      { target: '#student-lessons-grid a[href="'+(lessonHref(next)||'lessons/lesson-01.html')+'"]', emoji: '🚀', wait: 'click',
-        text: 'לחצו על שיעור '+next+' כדי '+(next===1?'להתחיל':'להמשיך')+'.' },
-    ]);
-  }
-  if(document.readyState==='complete') ready();
-  else window.addEventListener('load', ready);
-}
-maybeStartHomeTutorial();
+// עמוד הבית נשאר פתוח לבחירה חופשית: אין הדרכה אוטומטית שממקדת
+// את התלמידים בשיעור הבא. ההדרכות בתוך השיעורים נשארות ללא שינוי.
 </script>
 </body>
 </html>

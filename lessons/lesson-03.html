@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -68,7 +69,6 @@
     <div class="flex gap-4 text-sm">
       <a href="../index.html" class="hover:text-lime-300">🏠</a>
       <a href="lesson-02.html" class="hover:text-lime-300">← שיעור 2</a>
-      <a href="../wall.html" class="hover:text-lime-300">🛠 קיר</a>
       <a href="../leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -441,7 +441,8 @@ let photoOk = 0;
 let symptomDone = 0;
 let plantMissions = [];
 let plantLeaves = false;
-let plantEntrySaved = false;
+let plantEntrySaved = !!GC.getPassport('lesson3');
+if (plantEntrySaved) document.getElementById('plant-entry-saved').classList.remove('hidden');
 
 // ── NAVIGATION ──
 function goTo(n) {
@@ -605,7 +606,7 @@ function buildSymptoms() {
     div.className = 'bg-gray-50 rounded-2xl p-4';
     div.innerHTML = `<p class="font-bold text-gray-800 mb-3 text-sm">🌿 סימפטום: "${item.symptom}" — מה חסר?</p>
       <div class="grid grid-cols-2 gap-2">
-        ${item.options.map(opt => `<button class="symptom-opt p-3 text-sm" onclick="symAns(${i},this,'${opt}')">${opt}</button>`).join('')}
+        ${item.options.map(opt => `<button class="symptom-opt p-3 text-sm" data-ok="${opt === item.cause ? 1 : 0}" onclick="symAns(${i},this,'${opt}')">${opt}</button>`).join('')}
       </div>
       <div id="sym-fb-${i}" class="hidden mt-2 rounded-xl p-3 text-sm"></div>`;
     zone.appendChild(div);
@@ -654,7 +655,7 @@ function checkPlant(el, idx) {
 
 // ── PLANT PASSPORT ENTRY ──
 function savePlantEntry() {
-  if (plantEntrySaved) return;
+  const alreadySaved = plantEntrySaved;
   const name = document.getElementById('plant-name').value.trim();
   const desc = document.getElementById('plant-desc').value.trim();
   if (!name && !desc) { mascotSay('תנו שם לשתיל ותארו אותו!', '📔'); return; }
@@ -665,7 +666,7 @@ function savePlantEntry() {
   if (name) localStorage.setItem('plantName', name);
   plantEntrySaved = true;
   document.getElementById('plant-entry-saved').classList.remove('hidden');
-  addLv(10);
+  if (!alreadySaved) addLv(10);
   mascotSay('השתיל קיבל שם! ✨ ' + (name || ''), '📔');
   checkStep5Done();
 }
@@ -717,10 +718,8 @@ function init() {
   // Restore passport
   try {
     const p = JSON.parse(localStorage.getItem('passport1') || '{}');
-    if (p.lesson3) {
-      document.getElementById('plant-name').value = p.lesson3.name || '';
-      document.getElementById('plant-desc').value = p.lesson3.desc || '';
-    }
+    document.getElementById('plant-name').value = p.plantName ?? (p.lesson3 && p.lesson3.name) ?? '';
+    document.getElementById('plant-desc').value = (p.lesson3 && p.lesson3.desc) ?? p.plantDescription ?? '';
   } catch(e) {}
 
   mascotSay(mascotLines[1], '🌱');

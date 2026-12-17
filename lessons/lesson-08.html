@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -62,7 +63,6 @@
     <div class="flex gap-4 text-sm">
       <a href="../index.html" class="hover:text-lime-300">🏠</a>
       <a href="lesson-07.html" class="hover:text-lime-300">← שיעור 7</a>
-      <a href="../wall.html" class="hover:text-lime-300">🛠 קיר</a>
       <a href="../leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -367,7 +367,7 @@
           <span class="loop-icon text-2xl">⬜</span> ד. <b>הוכחנו מעגל סגור:</b> שינינו ערך חיישן → הברז/הודעה הגיבו אוטומטית
         </div>
         <div class="mission-card p-3 flex items-center gap-3 text-sm" onclick="checkLoop(this,4)">
-          <span class="loop-icon text-2xl">⬜</span> ה. צילמנו את המעגל השלם לקיר
+          <span class="loop-icon text-2xl">⬜</span> ה. צילמנו את המעגל השלם לתיעוד
         </div>
       </div>
       <div id="loop-done" class="hidden mt-3 bg-lime-100 rounded-xl p-4 text-center">
@@ -481,12 +481,18 @@ function leafBurst(n){
 function ansQ(el,correct,qid){
   const c=document.getElementById(qid);
   if(!c||c.dataset.done) return;
-  c.dataset.done='1';
-  c.querySelectorAll('.quiz-opt').forEach(o=>o.style.pointerEvents='none');
+  const retry = !correct && (qid === 'q-code1' || qid === 'q-code2');
+  if (retry) c.dataset.retry = '1';
+  else { c.dataset.done='1'; delete c.dataset.retry; }
+  c.querySelectorAll('.quiz-opt').forEach(o=>{
+    o.classList.remove('correct','wrong');
+    o.style.pointerEvents=retry ? '' : 'none';
+  });
   el.classList.add(correct?'correct':'wrong');
-  if(!correct){const r=c.querySelector('[data-correct="true"]');if(r)r.classList.add('correct');}
+  if(!correct && !retry){const r=c.querySelector('[data-correct="true"]');if(r)r.classList.add('correct');}
   const fb=document.getElementById('fb-'+qid);
   if(fb){fb.className='mt-3 rounded-xl p-4 text-sm '+(correct?'bg-green-50 text-green-800':'bg-red-50 text-red-800');fb.textContent=correct?'✅ מצוין! +5 עלים 🌿':'❌ לא בדיוק – תשובה נכונה מסומנת בירוק';fb.classList.remove('hidden');}
+  if(retry && fb) fb.textContent='נסו שוב. בחרו את הערך שמתאים למקום החסר בקוד.';
   if(correct) addLv(5);
   const cascades={
     'q-syn1':()=>document.getElementById('q-syn2-wrap').classList.add('show'),

@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -57,7 +58,6 @@
     <div class="flex gap-4 text-sm">
       <a href="../index.html" class="hover:text-lime-300">🏠</a>
       <a href="lesson-03.html" class="hover:text-lime-300">← שיעור 3</a>
-      <a href="../wall.html" class="hover:text-lime-300">🛠 קיר</a>
       <a href="../leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -197,7 +197,7 @@
     <!-- Q after budget -->
     <div id="q-budget-wrap" class="reveal bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-4">❓ אם ה-pH יוצא מאיזון ו-5 שתילים מתים — כמה כסף הפסדנו?</p>
-      <div class="grid grid-cols-4 gap-3" id="q-budget-q">
+      <div class="grid grid-cols-4 gap-3" id="q-budget-q" data-retry-context="כל שתיל שנמכר מכניס 10 ₪. חשבו את ההכנסה שלא תתקבל.">
         <div class="quiz-opt p-3 text-center text-xl font-black" onclick="ansQ(this,false,'q-budget-q')">5 ₪</div>
         <div class="quiz-opt p-3 text-center text-xl font-black" onclick="ansQ(this,false,'q-budget-q')">15 ₪</div>
         <div class="quiz-opt p-3 text-center text-xl font-black" onclick="ansQ(this,true,'q-budget-q')" data-correct="true">50 ₪ (5×10 ₪ שלא יתקבלו)</div>
@@ -309,7 +309,7 @@
 
     <div class="bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-4">❓ מה הלקח הכלכלי הגדול ביותר מהתרחיש הזה?</p>
-      <div class="grid gap-3" id="q-scenario">
+      <div class="grid gap-3" id="q-scenario" data-retry-context="ביום שני התגלתה מחלה ב-5 שתילים. טיפול מידי הציל את כולם. בהמתנה ליום שישי המחלה הגיעה ל-50 שתילים.">
         <div class="quiz-opt p-4 text-sm" onclick="ansQ(this,false,'q-scenario')">תמיד לנסות לחסוך על חומרי טיפול</div>
         <div class="quiz-opt p-4 text-sm" onclick="ansQ(this,true,'q-scenario')" data-correct="true">גילוי מוקדם שווה כסף: מה שעולה 0 ₪ לטפל ביום שני עולה מאות ₪ ביום שישי</div>
         <div class="quiz-opt p-4 text-sm" onclick="ansQ(this,false,'q-scenario')">עדיף לא לגדל כמות גדולה של שתילים</div>
@@ -446,7 +446,8 @@ let lv = parseInt(localStorage.getItem('ls4') || '0');
 let maxReached = 1;
 let measureDone = [];
 let measureLeaves = false;
-let entry4Saved = false;
+let entry4Saved = !!GC.getPassport('lesson4');
+if (entry4Saved) document.getElementById('p4-saved').classList.remove('hidden');
 
 function goTo(n) {
   if (n < 1 || n > STEPS) return;
@@ -558,7 +559,7 @@ function checkMeasure(el, idx) {
 }
 
 function saveEntry4() {
-  if (entry4Saved) return;
+  const alreadySaved = entry4Saved;
   const h = document.getElementById('p4-height').value;
   const obs = document.getElementById('p4-obs').value.trim();
   if (!h && !obs) { mascotSay('מלאו לפחות גובה או תצפית!', '📔'); return; }
@@ -567,7 +568,7 @@ function saveEntry4() {
   localStorage.setItem('passport1', JSON.stringify(existing));
   entry4Saved = true;
   document.getElementById('p4-saved').classList.remove('hidden');
-  addLv(10);
+  if (!alreadySaved) addLv(10);
   mascotSay('מדידה ראשונה נשמרה! בשיעורים הבאים נשווה 📈', '📔');
   checkStep5Done();
 }

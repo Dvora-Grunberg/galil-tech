@@ -9,6 +9,7 @@
   <!-- תשתית משותפת עם החטיבה (במכוון - כמו שיעורים 1-3 יסודי). אין elementary/assets. -->
   <link rel="stylesheet" href="../../assets/core.css">
   <script src="../../assets/core.js"></script>
+  <script src="../../assets/lesson-progress.js"></script>
   <script src="../../assets/points.config.js"></script>
   <script src="../../data/roster.js"></script>
   <script src="../../assets/identity.js"></script>
@@ -97,7 +98,7 @@
 
     <div class="bg-white border-2 border-gray-100 rounded-2xl p-5 mb-4">
       <p class="font-bold text-lg mb-3">❓ כמה כסף נשאר לנועה אחרי שהחזירה את מה שקנתה?</p>
-      <div class="grid grid-cols-3 gap-3" id="lm1">
+      <div class="grid grid-cols-3 gap-3" id="lm1" data-retry-context="נועה קנתה לימונים וסוכר ב-10 ₪ ומכרה לימונדה ב-15 ₪.">
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,true,'lm1')" data-correct="true">5 ₪</div>
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,false,'lm1')">25 ₪</div>
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,false,'lm1')">10 ₪</div>
@@ -139,7 +140,7 @@
 
     <div class="bg-white border-2 border-gray-100 rounded-2xl p-5 mb-4">
       <p class="font-bold text-lg mb-3">❓ כמה עולה הכל ביחד?</p>
-      <div class="grid grid-cols-3 gap-3" id="c1">
+      <div class="grid grid-cols-3 gap-3" id="c1" data-retry-context="זרעים עולים 10 ₪, המים עולים 5 ₪ והדשן עולה 5 ₪.">
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,false,'c1')">15 ₪</div>
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,true,'c1')" data-correct="true">20 ₪</div>
         <div class="quiz-opt p-4 text-center font-black text-2xl" onclick="ansQ(this,false,'c1')">25 ₪</div>
@@ -406,7 +407,7 @@ function pickStatus(el) {
   if (statusVal === 'עוד לא צמח' && !document.getElementById('m-height').value) document.getElementById('m-height').value = '0';
 }
 
-let measureSaved = false;
+let measureSaved = (GC.getPassport('measurements') || []).some(item => item && item.lesson === 4);
 function saveMeasure() {
   const h = document.getElementById('m-height').value.trim();
   const n = document.getElementById('m-leaves').value.trim();
@@ -417,7 +418,7 @@ function saveMeasure() {
   GC.saveOpenAnswer('l04e_status', statusVal);
   if (obs) GC.saveOpenAnswer('l04e_observe', obs);
   document.getElementById('measure-saved').classList.remove('hidden');
-  if (measureSaved) return; // תיקון אחרי שמירה = מעדכן את התשובות, לא מוסיף מדידה כפולה
+  if (measureSaved) { GC.showBtn('btn5'); return; } // תיקון אחרי שמירה = מעדכן את התשובות, לא מוסיף מדידה כפולה
   measureSaved = true;
   // אותו מבנה כמו שיעור 5 בחטיבה - רצף מדידות לאורך השנה
   GC.pushPassport('measurements', { lesson: 4, height: parseInt(h) || 0, leaves: parseInt(n) || 0, color: statusVal, obs: obs, ts: Date.now() });

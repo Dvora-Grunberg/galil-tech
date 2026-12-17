@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../data/roster.js"></script>
@@ -43,7 +44,6 @@
     <div class="flex gap-4 text-sm">
       <a href="../index.html" class="hover:text-lime-300">🏠</a>
       <a href="../index.html#lessons-section" class="hover:text-lime-300">🌱 שיעורים</a>
-      <a href="../wall.html" class="hover:text-lime-300">🛠 קיר</a>
       <a href="../leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -87,7 +87,7 @@
     <p class="text-lg text-gray-700 mb-4 font-bold">כמה אנשים חיים היום על כדור הארץ?</p>
     <div class="grid grid-cols-3 gap-3 mb-5">
       <button class="bet-btn p-4 text-2xl font-black" onclick="placeBet('b1',this)" data-val="5 מיליארד">5 מיליארד</button>
-      <button class="bet-btn p-4 text-2xl font-black" onclick="placeBet('b1',this)" data-val="8 מיליארד">8 מיליארד</button>
+      <button class="bet-btn p-4 text-2xl font-black" onclick="placeBet('b1',this)" data-ok="1" data-val="8 מיליארד">8 מיליארד</button>
       <button class="bet-btn p-4 text-2xl font-black" onclick="placeBet('b1',this)" data-val="11 מיליארד">11 מיליארד</button>
     </div>
 
@@ -98,9 +98,9 @@
       </div>
 
       <p class="text-lg text-gray-700 mb-4 font-bold">מה לדעתכם יהיה גודל האוכלוסייה העולמית בשנת 2050?</p>
-      <div class="grid grid-cols-3 gap-3 mb-5">
+      <div class="grid grid-cols-3 gap-3 mb-5" data-retry-prompt="לפי התחזית בשיעור, כמה אנשים צפויים לחיות בעולם בשנת 2050?">
         <button class="bet-btn p-4 text-xl font-black" onclick="placeBet('b2',this)" data-val="9 מיליארד">9 מיליארד</button>
-        <button class="bet-btn p-4 text-xl font-black" onclick="placeBet('b2',this)" data-val="10 מיליארד">10 מיליארד</button>
+        <button class="bet-btn p-4 text-xl font-black" onclick="placeBet('b2',this)" data-ok="1" data-val="10 מיליארד">10 מיליארד</button>
         <button class="bet-btn p-4 text-xl font-black" onclick="placeBet('b2',this)" data-val="12 מיליארד">12 מיליארד</button>
       </div>
     </div>
@@ -435,10 +435,14 @@ function buildCmp() {
     const row = document.createElement('div');
     row.className = 'cmp-row flex items-center gap-3 p-3';
     row.id = 'cr' + i;
+    row.dataset.retryPrompt = 'לאיזו שיטת גידול מתאימה התכונה "' + item.text + '"?';
     const btnField = `<button class="cmp-btn px-3 py-2 text-sm font-bold" data-val="שדה" onclick="cmpAns(${i},'שדה',this)">שדה 🌾</button>`;
     const btnVert = `<button class="cmp-btn px-3 py-2 text-sm font-bold" data-val="אנכי" onclick="cmpAns(${i},'אנכי',this)">אנכי 📦</button>`;
     const btns = Math.random() < 0.5 ? btnField + btnVert : btnVert + btnField; // גם סדר הכפתורים מעורבב
     row.innerHTML = `<span class="flex-1 text-sm font-bold text-gray-700">${item.text}</span>${btns}`;
+    for (const option of row.querySelectorAll('.cmp-btn')) {
+      option.dataset.ok = option.dataset.val === item.ans ? '1' : '0';
+    }
     zone.appendChild(row);
   });
 }
@@ -458,7 +462,7 @@ function cmpAns(i, ans, el) {
   if (cmpDone === cmpData.length) {
     document.getElementById('cmp-done').classList.remove('hidden');
     GC.reveal('cq-wrap');
-    mascotSay('השוואה מושלמת! עכשיו שאלה אחרונה...', '⚖️');
+    mascotSay('סיימתם את ההשוואה! עכשיו שאלה אחרונה...', '⚖️');
   }
 }
 

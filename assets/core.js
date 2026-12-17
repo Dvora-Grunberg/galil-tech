@@ -118,13 +118,22 @@ GC._renderDots = function() {
 };
 
 // ── LEAVES ─────────────────────────────────────────────────────────────────
+// Match the storage cap before updating any counter or animation. The base
+// lesson goal used for retries can be lower because of original bonus points.
+GC.limitLeafAward = function(requested, current, lesson) {
+  const limit = GC.LESSON_MAX?.[lesson] ?? Infinity;
+  return current >= 0 ? Math.max(0, Math.min(requested, limit - current)) : 0;
+};
 GC.addLeaves = function(n, axis) {
   axis = axis || 'K';
+  n = GC.limitLeafAward(n, GC._lv, GC._lid);
+  GC.trackMSK(axis);
+  if (!n) return 0;
   GC._lv += n;
   if (GC._lid) localStorage.setItem('ls' + GC._lid, GC._lv);
   GC._syncLeafDisplay();
   GC._leafBurst(n);
-  GC.trackMSK(axis);
+  return n;
 };
 
 // Backward compat — called from inline onclick in lesson HTML
@@ -190,7 +199,8 @@ function ansQ(el, correct, qid) {
     fb.textContent = correct ? '✅ מצוין! +5 עלים 🌿' : '❌ לא בדיוק – תשובה נכונה מסומנת בירוק';
     fb.classList.remove('hidden');
   }
-  if (correct) GC.addLeaves(GC.POINTS.quiz_correct || 5, 'K');
+  // Use the lesson's own counter (notably for bonus questions in 6 and 7).
+  if (correct && !GC.restoringLesson) addLv(GC.POINTS.quiz_correct || 5);
   // Run lesson-registered cascade
   const casc = GC._cascades[qid];
   if (casc) casc(correct);
@@ -345,7 +355,7 @@ GC.Tutorial = (function () {
 
   return {
     start: function (id, stepList) {
-      if (!id || !stepList || !stepList.length) return;
+      if (GC.lessonInReview || !id || !stepList || !stepList.length) return;
       if (localStorage.getItem('gc_tutorial_' + id) === '1') return;
       tutId = id; steps = stepList; idx = 0;
       buildOverlay();
@@ -472,23 +482,131 @@ GC.getOpenAnswer = function(key) {
   return p[key] || '';
 };
 
-// מאתר כל [data-answer-key] בעמוד, ממלא ערך קיים ושומר אוטומטית ב-input (debounce
-// 1.2 שניות) וב-blur — כדי שתשובות לא יאבדו גם אם התלמיד/ה לא לוחצ/ת על כפתור "שמור".
+// Write the draft synchronously. Only the network transfer is debounced, so changing
+// page or signing out immediately cannot discard the last edit or fire a stale timer.
 GC.bindOpenAnswers = function() {
   document.querySelectorAll('[data-answer-key]').forEach(function(el) {
     const key = el.dataset.answerKey;
     const existing = GC.getOpenAnswer(key);
     if (existing && !el.value) el.value = existing;
-    let t = null;
-    el.addEventListener('input', function() {
-      clearTimeout(t);
-      t = setTimeout(function() { GC.saveOpenAnswer(key, el.value.trim()); }, 1200);
-    });
-    el.addEventListener('blur', function() {
-      clearTimeout(t);
-      GC.saveOpenAnswer(key, el.value.trim());
-    });
+    if (el.dataset.answerBound) return;
+    el.dataset.answerBound = '1';
+    const student = () => {
+      const id = window.GC_ID && GC_ID.getIdentity();
+      return id && JSON.stringify([id.school,id.className,id.code,id.track || 'middle']);
+    };
+    const owner = student();
+    const save = () => {
+      if (owner !== student()) return;
+      const text = el.value.trim();
+      if (text !== GC.getOpenAnswer(key)) GC.saveOpenAnswer(key, text);
+    };
+    el.addEventListener('input', save);
+    el.addEventListener('change', save);
   });
+};
+
+// The home page needs these targets without running the points configuration's
+// storage cleanup. Elementary lesson totals differ from the original track.
+GC.LESSON_GOALS = {
+  elementary: { 1: 50, 2: 45, 3: 45, 4: 45 },
+  // Lessons 5–7 include two questions per visit, not the entire bonus bank.
+  middle: {
+    1: 50, 2: 65, 3: 65, 4: 75, 5: 136, 6: 120, 7: 142,
+    8: 85, 9: 65, 10: 50, 11: 55, 12: 55, 13: 65,
+    14: 75, 15: 55, 16: 55, 17: 55,
+  }
+};
+// Completion and an unresolved mistake determine access. A leaf target only
+// controls the offer of points, never whether a student can practise.
+GC.scoredQuestion = group => /^(ansQ|pickQ|pickSc):/.test(group) && !/^ansQ:q-code[12]$/.test(group);
+GC.retryGroups = function(row) {
+  if (row?.done !== true) return [];
+  return Object.keys(row.retry || {}).filter(group =>
+    row.retry[group] === 'missed' && row.choices?.[group] &&
+    (GC.scoredQuestion(group) || /^(ladderGuess|ratioAns|countAns|placeAns|placeBet|cmpAns|symAns|detectAns|hallAns):/.test(group)));
+};
+// One-time compatibility for the home page. Up to 8b20242e, the passport
+// saved the selected option for these activities but did not flag mistakes.
+// Frozen identifiers are the choice() signatures of the old incorrect options
+// (onclick + '|' + textContent). No question text or student data is stored.
+// The lesson rechecks each selection against its current content on opening.
+// New records use the live lesson's keys and never need this table updated.
+function legacyPracticeMiss(track,n,row) {
+  if (row?.done !== true || row.practiceIndexed || !row.choices) return false;
+  const previous = {
+    'elementary:1': {
+      'countAns:cnt1': ['1ov8gmu','fntql3'],
+      'countAns:cnt2': ['1jff86v','pxjp6m'],
+      'ladderGuess:0': ['1n932zy','1r54oh0'],
+      'ladderGuess:1': ['1xb3gz5','o3678h'],
+      'ladderGuess:2': ['18sap3m','1afg0pk'],
+      'ladderGuess:3': ['1apn2c1','1pz8qkq'],
+      'ladderGuess:4': ['16fgmgz','mkithp'],
+      'ladderGuess:5': ['1tdkv0g','1ywhafp'],
+      'ladderGuess:6': ['1nt78nk','yexf5'],
+      'placeAns:pl1': ['1rqmcck','pfcjgz'],
+      'placeAns:pl2': ['1k9hrwe','7k5dy9'],
+      'placeAns:pl3': ['j3wfdm'],
+      'ratioAns:1': ['swxabk','znhbxn'],
+      'ratioAns:2': ['5j1sjz','7us7yo'],
+      'ratioAns:3': ['dfbpfo','t6ww0j'],
+      'ratioAns:4': ['79tqr1','t6ww0j'],
+      'ratioAns:5': ['1baezk5','izts0'],
+      'ratioAns:6': ['s0g402','swxabk'],
+    },
+    'middle:1': {
+      'cmpAns:0': ['9sh5zx'],
+      'cmpAns:1': ['1058hil'],
+      'cmpAns:2': ['5ri8j7'],
+      'cmpAns:3': ['682r03'],
+      'cmpAns:4': ['jb0khl'],
+      'cmpAns:5': ['o5wb21'],
+      'placeBet:b1': ['12ahu3s','1js2rjj'],
+      'placeBet:b2': ['cothr0','svqwyk'],
+    },
+    'middle:3': {
+      'symAns:0': ['1fqe7kz','1sscgcl','xluhbn'],
+      'symAns:1': ['17xddb4','r0m0pa'],
+      'symAns:2': ['11vr1j3','1jwlfr9'],
+    },
+    'middle:9': {
+      'detectAns:0': ['1h4ihbl','1ng271r','t7y529'],
+      'detectAns:1': ['1v2fk5u','lymzwm','qnyane'],
+      'detectAns:2': ['1ntxivf','1ujxgcx','w9nbj3'],
+    },
+    'middle:12': {
+      'hallAns:0': ['11mm5io'],
+      'hallAns:1': ['1xoo7fo'],
+      'hallAns:2': ['12vjcu6'],
+      'hallAns:3': ['16unxva'],
+    },
+  }[track + ':' + n];
+  return previous && Object.keys(previous).some(group =>
+    !row.retry?.[group] && previous[group].includes(row.choices[group]));
+}
+GC.retryLabel = function(track, n, row = GC.getLessonRecord(track,n)) {
+  const missed = GC.retryGroups(row);
+  if (!missed.length) return legacyPracticeMiss(track,n,row) ? 'לתקן תשובות' : '';
+  const score = Number(localStorage.getItem('ls' + n) || 0);
+  const earns = score >= 0 && score < GC.LESSON_GOALS[track]?.[n] && missed.some(GC.scoredQuestion);
+  return earns ? 'לשפר' : 'לתקן תשובות';
+};
+
+// Keys follow the actual lesson URL. Some elementary accounts still carry a
+// legacy "middle" track on the server. Class-wide access is not completion.
+GC.getLessonRecord = function(track, n) {
+  const history = GC.getPassport('lessonProgress');
+  return history && history[track + ':' + n];
+};
+GC.wasLessonDone = function(track, n) {
+  const row = GC.getLessonRecord(track, n);
+  if (row) return row.done === true;
+  if (GC.getLessonRecord(track === 'elementary' ? 'middle' : 'elementary', n)) return false;
+  // Pre-upgrade sessions only had a local completion flag. On a new computer
+  // keep the same limited fallback the home page used for legacy accounts.
+  return localStorage.getItem('lesson' + n + '_completed') === '1' ||
+    (Number(localStorage.getItem('gc_unlocked_through')) > n && Number(localStorage.getItem('ls' + n)) > 0);
 };
 
 // Append to array in passport (for measurement history)
@@ -542,6 +660,8 @@ GC._showComboToast = function(combo, mult) {
 // Override ansQ to apply combo logic
 const _ansQBase = ansQ;
 ansQ = function(el, correct, qid) {
+  // Reopening a recorded choice needs only the UI and follow-up questions.
+  if (GC.restoringLesson) return _ansQBase(el, correct, qid);
   // Update combo counter BEFORE base call (which calls addLeaves)
   if (correct) {
     GC._combo++;
@@ -552,7 +672,7 @@ ansQ = function(el, correct, qid) {
     // Call base — it adds `base` points
     _ansQBase(el, correct, qid);
     // Add bonus on top if combo > 1
-    if (bonus > 0) GC.addLeaves(bonus, 'K');
+    if (bonus > 0) addLv(bonus);
     if (GC._combo >= 3) GC._showComboToast(GC._combo, mult);
   } else {
     GC._combo = 0;
@@ -662,6 +782,7 @@ GC._showAchievementToast = function(def) {
 };
 
 GC._checkAchievements = function() {
+  if (GC.restoringLesson) return;
   const earned = GC.getLeavesEarned();
   const lvlIdx = GC.LEVELS.map(l=>l[0]).filter(t=>earned>=t).length - 1;
   const levelKeys = ['','','level_2','level_3','level_4','level_5'];
@@ -682,25 +803,26 @@ GC.getStreak = function() {
   return streak;
 };
 
-GC._lastStreakBonus = -1;
+// Existing scores on page load are the baseline, not a new three-lesson milestone.
+GC._lastStreakBonus = Math.floor(GC.getStreak() / 3);
 GC._checkStreak = function() {
   const streak = GC.getStreak();
   // Bonus every 3 consecutive lessons
   const bonus = Math.floor(streak / 3);
-  if (bonus > 0 && bonus !== GC._lastStreakBonus) {
+  if (!GC.restoringLesson && bonus > GC._lastStreakBonus) {
     GC._lastStreakBonus = bonus;
     if (streak % 3 === 0) {
-      // Just hit a new multiple of 3
+      const cur = parseInt(localStorage.getItem('ls' + GC._lid) || '0');
+      const gained = GC.limitLeafAward(10,cur,GC._lid);
+      if (!gained || !GC._lid) return;
       GC._showAchievementToast({
         title: `🔁 ${streak} שיעורים ברצף!`,
-        desc: '+10 עלים בונוס'
+        desc: gained === 1 ? 'עלה בונוס אחד' : '+' + gained + ' עלים בונוס'
       });
       // Add bonus directly (not via addLeaves to avoid recursion)
-      if (GC._lid) {
-        const cur = parseInt(localStorage.getItem('ls' + GC._lid) || '0');
-        localStorage.setItem('ls' + GC._lid, cur + 10);
-        GC._syncLeafDisplay();
-      }
+      GC._lv = cur + gained;
+      localStorage.setItem('ls' + GC._lid, GC._lv);
+      GC._syncLeafDisplay();
       GC.playSound('achievement');
     }
   }
@@ -824,9 +946,10 @@ GC.completeSideQuest = function(id) {
 // ── HOOK: pulse PlantTwin & play sound on every addLeaves call ─────────────
 const _addLeavesBase = GC.addLeaves.bind(GC);
 GC.addLeaves = function(n, axis) {
-  _addLeavesBase(n, axis);
-  GC.playSound('leaf');
-  GC._pulsePlantTwin();
+  if (_addLeavesBase(n, axis)) {
+    GC.playSound('leaf');
+    GC._pulsePlantTwin();
+  }
   GC._checkAchievements();
   GC._lastInteraction = Date.now();
   if (window.GC_SYNC) GC_SYNC.scheduleSync();
@@ -917,22 +1040,22 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
     if (document.getElementById('gc-session-end-banner')) return;
     if (!(window.GC_ID && GC_ID.getIdentity && GC_ID.getIdentity())) return;
     const earned = parseInt(localStorage.getItem('ls' + lessonNum) || '0', 10);
-    const max = window.GC && GC.LESSON_MAX && GC.LESSON_MAX[lessonNum];
-    const mastered = !max || earned >= max; // בלי GC.LESSON_MAX טעון - לא חוסמים, רק לא בודקים
+    const isElementary = location.pathname.indexOf('/elementary/') !== -1;
+    const max = GC.LESSON_GOALS[isElementary ? 'elementary' : 'middle'][lessonNum];
+    const mastered = max && earned >= max;
     const b = document.createElement('div');
     b.id = 'gc-session-end-banner';
     b.style.cssText = 'position:fixed;bottom:10px;right:10px;z-index:9998;background:linear-gradient(135deg,#166534,#15803d);color:white;font-family:Heebo,sans-serif;font-size:.78rem;padding:10px 14px;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.2);direction:rtl;max-width:220px;line-height:1.5;';
     // השיעור הבא כבר נפתח (ראה check למטה). מקסימום העלים = גיימיפיקציה בלבד, לא חסם.
     // elementary/lessons/ יושב שתי רמות מתחת לשורש (lessons/ - רמה אחת). שיעורי היסודי
     // הבאים עוד לא נבנו - לכן שם לא מכריזים "שיעור N+1 נפתח".
-    const isElementary = location.pathname.indexOf('/elementary/') !== -1;
     const homeLink = '<a href="' + (isElementary ? '../../' : '../') + 'index.html#lessons-section" style="color:#d9f99d;font-weight:900;">לדף השיעורים ←</a>';
     const nextLine = (lessonNum < 17 && !isElementary)
       ? '🔓 שיעור ' + (lessonNum + 1) + ' נפתח! ' + homeLink
       : homeLink;
     const head = mastered
       ? '🏆 <b>כל הכבוד, עשיתם את המקסימום!</b>'
-      : '🏁 <b>סיימתם את השיעור!</b><br>צברתם ' + earned + '/' + max + ' עלים - אפשר לחזור ולהשלים מתי שרוצים.';
+      : '🏁 <b>סיימתם את השיעור!</b><br>צברתם ' + earned + (max ? '/' + max : '') + ' עלים.';
     b.innerHTML = '<span id="gc-se-close" style="float:left;cursor:pointer;opacity:.7;padding-inline-start:6px;">✕</span>' +
       head + '<br>' + nextLine +
       '<br><span id="gc-se-btn" style="text-decoration:underline;cursor:pointer;opacity:.85;">🔄 לפנות את המחשב לתלמיד/ה הבא/ה</span>';
@@ -952,7 +1075,7 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
         GC_ID.syncUnlockedThrough();
         if (!already && window.GC_SYNC && typeof GC_SYNC.scheduleSync === 'function') GC_SYNC.scheduleSync();
       }
-      showSessionEndBanner();
+      if (!already && !GC.lessonInReview) showSessionEndBanner();
     }
   }
   function start() {
@@ -965,3 +1088,115 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
+
+// Compose the student home from the existing page. Keep the native account
+// controls, staff action, lesson links and score updates owned by their sources.
+document.addEventListener('DOMContentLoaded', function studentHome() {
+  const grid = document.getElementById('student-lessons-grid');
+  if (!grid) return;
+  const nav = document.querySelector('nav');
+  const links = nav.querySelector('.student-only');
+  const hero = document.querySelector('.hero');
+  const intro = hero.querySelector('.student-only');
+  const staff = links.querySelector('button');
+  const next = document.getElementById('hero-next-cta');
+  const leaves = document.getElementById('hero-lv');
+  const note = document.getElementById('lessons-progress-note');
+
+  // Retain the original staff button and open the shared password screen.
+  staff.type = 'button';
+  staff.classList.add('student-only','home-staff','font-bold','mt-4');
+  staff.textContent = sessionStorage.getItem('gc_teacher_pw_ok') === '1' ? '👨‍🏫 חזרה למרכז ההוראה' : '👨‍🏫 כניסה לצוות ההוראה';
+  document.querySelector('footer').append(staff);
+  staff.onclick = function () {
+    GC_ID.openTeacherLogin();
+    if (!document.body.classList.contains('mode-teacher')) return;
+    const title = hero.querySelector('.teacher-only h1');
+    title.tabIndex = -1;
+    title.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  };
+  const studentView = nav.querySelector('[onclick="switchToStudent()"]');
+  if (studentView) {
+    studentView.textContent = 'תצוגת תלמידים';
+    studentView.addEventListener('click', () => {
+      staff.textContent = '👨‍🏫 חזרה למרכז ההוראה';
+      GC_ID.refreshAccount();
+    });
+  }
+
+  // Keep the original header and hero nodes, including their styles and emoji.
+  nav.setAttribute('aria-label','ניווט ראשי');
+  const brand = nav.querySelector('a[href="index.html"]');
+  brand.classList.add('home-brand');
+  brand.setAttribute('aria-label','גדלים למחר - עמוד הבית');
+  links.classList.add('home-links');
+  const leavesLink = links.querySelector('a[href="leaves.html"]');
+  const challenge = links.querySelector('a[href="cross-school.html"]');
+  const projects = links.querySelector('a[href="gallery.html"]');
+  document.querySelectorAll('a[href="shop.html"], a[href="wall.html"]').forEach(a=>a.remove());
+  const gallery = document.querySelector('#tools-section a[href="gallery.html"] h3');
+  if (gallery) gallery.textContent = 'גלריית הפרויקטים';
+
+  intro.parentElement.classList.add('home-intro');
+  const actions = next.parentElement;
+  actions.classList.add('home-actions');
+  actions.querySelector('a[href="#sims-section"]').remove();
+  actions.querySelector('a[href="passport.html"]').textContent = '📔 עדכון דרכון השתיל שלי';
+
+  // Make the original leaf counter clickable and place it below the two actions.
+  const counter = leaves.parentElement;
+  counter.classList.replace('mb-8','mt-8');
+  counter.classList.add('home-progress');
+  leavesLink.className = 'home-leaves block';
+  leavesLink.replaceChildren(...counter.children);
+  counter.append(leavesLink);
+  counter.insertAdjacentHTML('beforeend', `
+    <div class="mt-4 text-green-100 text-sm">
+      <label class="block" for="home-meter" id="home-count">ההתקדמות שלי</label>
+      <progress class="text-lime-400 mt-1" id="home-meter" value="0" max="17"></progress>
+    </div>`);
+  actions.after(counter);
+
+  // Use the existing catalogue's card style for the two relocated links.
+  const section = document.getElementById('lessons-section');
+  section.querySelector('.student-only > p:not([id])')?.remove();
+  section.insertAdjacentHTML('beforebegin', `
+    <section class="student-only home-summary home-activities max-w-5xl mx-auto px-6 pt-10" aria-labelledby="activities-title">
+      <h2 id="activities-title" class="text-3xl font-black text-green-900 mb-6 text-center">אתגרים ופעילויות משותפות</h2>
+      <div class="grid md:grid-cols-2 gap-6"></div>
+    </section>`);
+  const activities = section.previousElementSibling.querySelector('.grid');
+  for (const [link,icon,title,description] of [
+    [challenge,'🌍','אתגר בין בתי ספר','מי גידל את השתיל הגבוה ביותר?'],
+    [projects,'🖼','גלריית הפרויקטים','פרויקטי הגמר של כל בתי הספר']
+  ]) {
+    link.className = 'card bg-white rounded-2xl p-6 shadow text-center border';
+    link.innerHTML = `<div class="text-4xl mb-2">${icon}</div>
+      <h3 class="font-black mb-1">${title}</h3>
+      <p class="text-sm text-gray-500">${description}</p>`;
+    activities.append(link);
+  }
+
+  // Refresh after the lesson list is rebuilt, including after cloud sync or
+  // returning via browser history. An unlocked class lesson is not completion.
+  const meter = document.getElementById('home-meter');
+  function updateProgress() {
+    const total = grid.childElementCount;
+    if (!total || typeof lessonDone !== 'function') return;
+    let done = 0;
+    for (let n=1; n<=total; n++) if (lessonDone(n)) done++;
+    meter.max = total;
+    meter.value = done;
+    document.getElementById('home-count').textContent = 'הושלמו '+done+' מתוך '+total+' שיעורים';
+    if (next.getAttribute('href') === '#lessons-section') {
+      note.textContent = done === total ? 'כל הכבוד! השלמתם את כל השיעורים' : 'כל הכבוד! השיעור הבא ייפתח בהמשך';
+      next.textContent = (done === total ? '🏆 ' : '✅ ') + 'חזרה לרשימת השיעורים';
+    } else {
+      note.textContent = done ? 'בחרו שיעור פתוח או חזרו לשיעור שהשלמתם' : 'לחצו על שיעור 1 כדי להתחיל';
+    }
+    renderHeroLeaves();
+  }
+  new MutationObserver(updateProgress).observe(grid,{childList:true});
+  updateProgress();
+}, {once:true});

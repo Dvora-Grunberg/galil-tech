@@ -8,6 +8,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -273,7 +274,8 @@ function buildHall(){
   const z=document.getElementById('hallucination-zone');
   hallData.forEach((item,i)=>{
     const d=document.createElement('div');d.id='hall-'+i;d.className='bg-gray-50 rounded-2xl p-4';
-    d.innerHTML=`<p class="text-sm text-gray-800 mb-3 font-bold">💬 "${item.q}"</p><div class="flex gap-3"><button class="flex-1 py-3 rounded-xl font-bold bg-green-100 hover:bg-green-200 text-green-800" onclick="hallAns(${i},true,this)">✅ נכון</button><button class="flex-1 py-3 rounded-xl font-bold bg-red-100 hover:bg-red-200 text-red-800" onclick="hallAns(${i},false,this)">🔴 הזיה</button></div><div id="hall-fb-${i}" class="hidden mt-2 rounded-xl p-2 text-sm"></div>`;
+    d.innerHTML=`<p class="text-sm text-gray-800 mb-3 font-bold">💬 "${item.q}"</p><div class="flex gap-3"><button class="flex-1 py-3 rounded-xl font-bold bg-green-100 hover:bg-green-200 text-green-800" data-ok="${item.correct ? 1 : 0}" data-retry-label="נכון" onclick="hallAns(${i},true,this)">✅ נכון</button><button class="flex-1 py-3 rounded-xl font-bold bg-red-100 hover:bg-red-200 text-red-800" data-ok="${item.correct ? 0 : 1}" data-retry-label="הזיה" onclick="hallAns(${i},false,this)">🔴 הזיה</button></div><div id="hall-fb-${i}" class="hidden mt-2 rounded-xl p-2 text-sm"></div>`;
+    d.querySelector('.flex').dataset.retryContext='האם התשובה של הבינה המלאכותית נכונה או שהיא המציאה מידע?';
     z.appendChild(d);
   });
 }
@@ -282,7 +284,7 @@ function hallAns(i,isCorrect,el){
   const ok=isCorrect===hallData[i].correct;el.classList.add(ok?'bg-green-300':'bg-red-300');
   const fb=document.getElementById('hall-fb-'+i);fb.className='mt-2 rounded-xl p-2 text-sm '+(ok?'bg-green-50 text-green-800':'bg-red-50 text-red-800');fb.textContent=(ok?'✅ ':' ❌ ')+hallData[i].label;fb.classList.remove('hidden');
   hallDone++;
-  if(hallDone===hallData.length){document.getElementById('hall-done').classList.remove('hidden');document.getElementById('btn2').classList.remove('hidden');addLv(5);mascotSay('מומחה הזיות! 4/4 — תמיד לאמת','🕵️');}
+  if(hallDone===hallData.length){document.getElementById('hall-done').classList.remove('hidden');document.getElementById('btn2').classList.remove('hidden');addLv(5);mascotSay('בדקתם את כל התשובות! חשוב לאמת מידע','🕵️');}
 }
 function saveAIwork(){
   if(aiSaved)return;const q=document.getElementById('ai-question').value.trim(),a=document.getElementById('ai-answer').value.trim();

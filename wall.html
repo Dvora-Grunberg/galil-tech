@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>🛠 הקיר שלנו</title>
+  <title>גדלים למחר</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <script src="data/roster.js"></script>
   <script src="assets/identity.js"></script>
+  <script src="data/sheets-config.js"></script>
+  <script src="assets/sheets-sync.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
 </head>
 <body class="bg-green-50 dark:bg-gray-900">
@@ -17,10 +20,16 @@
         <a href="index.html" class="hover:text-lime-300">🏠</a>
         <a href="index.html#lessons-section" class="hover:text-lime-300">🌱 שיעורים</a>
         <a href="leaves.html" class="hover:text-lime-300">🏆 עלים</a>
-        <a href="shop.html" class="hover:text-lime-300">🛒 חנות</a>
       </div>
     </div>
   </nav>
+  <main class="text-center py-12 px-6">
+    <h1 class="text-2xl font-bold text-green-900 mb-6">העמוד הזה אינו זמין כרגע</h1>
+    <a href="index.html" class="font-bold underline text-green-800">חזרה לעמוד הבית</a>
+  </main>
+
+  <!-- Inactive while this feature is hidden. Old bookmarks retain a safe way home. -->
+  <template id="inactive-feature">
 
   <div class="max-w-6xl mx-auto px-6 py-12">
     <h1 class="text-5xl font-black text-center mb-4">🛠 הקיר ההידרופוני של חקלאי העתיד</h1>
@@ -77,5 +86,6 @@
 
     renderGallery();
   </script>
+  </template>
 </body>
 </html>

@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -71,7 +72,6 @@
     <div class="flex gap-4 text-sm">
       <a href="../index.html" class="hover:text-lime-300">🏠</a>
       <a href="lesson-01.html" class="hover:text-lime-300">← שיעור 1</a>
-      <a href="../wall.html" class="hover:text-lime-300">🛠 קיר</a>
       <a href="../leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -199,7 +199,7 @@
     <!-- Second discussion Q after timeline -->
     <div id="tl-q2-wrap" class="reveal mt-4 bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-4">❓ מה ה"קפיצה הגדולה ביותר" שרואים בציר הזמן?</p>
-      <div class="grid gap-3" id="q-tl2">
+      <div class="grid gap-3" id="q-tl2" data-retry-context="ציר הזמן מתחיל בהשקיה בהצפה, עובר דרך גידול משולב וטפטוף ומגיע להשקיה אוטומטית.">
         <div class="quiz-opt p-4 text-sm" onclick="ansQ(this,false,'q-tl2')">מעבר מגידול בשדה לגידול בבית חממה</div>
         <div class="quiz-opt p-4 text-sm" onclick="ansQ(this,true,'q-tl2')" data-correct="true">מהשקיה ידנית/הצפה להשקיה מדויקת – מ"כמה שיותר מים" ל"בדיוק כמה שצריך"</div>
         <div class="quiz-opt p-4 text-sm" onclick="ansQ(this,false,'q-tl2')">המצאת הדשן הכימי</div>
@@ -341,7 +341,7 @@
 
     <div class="bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-4">❓ כמה אחוז מים חוסכת השקיית טפטוף לעומת הצפה בגידול חסה?</p>
-      <div class="grid grid-cols-4 gap-3" id="q-calc">
+      <div class="grid grid-cols-4 gap-3" id="q-calc" data-retry-context="לגידול קילוגרם חסה נדרשים בדוגמה 60 ליטר בהצפה ו-6 ליטר בטפטוף.">
         <div class="quiz-opt p-4 text-center text-xl font-black" onclick="ansQ(this,false,'q-calc')">30%</div>
         <div class="quiz-opt p-4 text-center text-xl font-black" onclick="ansQ(this,false,'q-calc')">50%</div>
         <div class="quiz-opt p-4 text-center text-xl font-black" onclick="ansQ(this,true,'q-calc')" data-correct="true">90%</div>
@@ -471,7 +471,8 @@ let maxReached = 1;
 let timelineOk = 0;
 let missionsDone = [];
 let missionLeaves = false;
-let entrySaved = false;
+let entrySaved = !!GC.getPassport('lesson2');
+if (entrySaved) document.getElementById('entry-saved').classList.remove('hidden');
 
 // ── NAVIGATION ──
 function goTo(n) {
@@ -641,7 +642,7 @@ function checkMission(el, idx) {
 
 // ── PASSPORT ENTRY ──
 function saveEntry() {
-  if (entrySaved) return;
+  const alreadySaved = entrySaved;
   const text = document.getElementById('passport-2').value.trim();
   if (!text) { mascotSay('כתבו משהו שראיתם!', '📔'); return; }
   const existing = JSON.parse(localStorage.getItem('passport1') || '{}');
@@ -649,7 +650,7 @@ function saveEntry() {
   localStorage.setItem('passport1', JSON.stringify(existing));
   entrySaved = true;
   document.getElementById('entry-saved').classList.remove('hidden');
-  addLv(10);
+  if (!alreadySaved) addLv(10);
   mascotSay('תיעוד מעולה! הדרכון גדל 📔', '🌱');
   checkStep5Done();
 }

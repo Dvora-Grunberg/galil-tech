@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -51,7 +52,6 @@
     <div class="flex gap-4 text-sm">
       <a href="../index.html" class="hover:text-lime-300">🏠</a>
       <a href="lesson-08.html" class="hover:text-lime-300">← שיעור 8</a>
-      <a href="../wall.html" class="hover:text-lime-300">🛠 קיר</a>
       <a href="../leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -188,7 +188,7 @@
     </div>
     <div id="q-detect-wrap" class="reveal mt-4 bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-4">❓ לפי התמונה — מה הפעולה הדחופה ביותר עבור החקלאי?</p>
-      <div class="grid gap-3" id="q-detect">
+      <div class="grid gap-3" id="q-detect" data-retry-context="בתצלום האוויר רוב השדה ירוק כהה. בפינה הצפון-מזרחית יש אזור צהבהב, בשורה המרכזית פס כהה ובשוליים הדרומיים הצמחייה דלילה.">
         <div class="quiz-opt p-3 text-sm" onclick="ansQ(this,false,'q-detect')">להתחיל לקצור את כל השדה מיד</div>
         <div class="quiz-opt p-3 text-sm" onclick="ansQ(this,true,'q-detect')" data-correct="true">לבדוק את הפינה הצפון-מזרחית — האזור הצהבהב מסמן בעיה מתחילה שניתן לטפל בה</div>
         <div class="quiz-opt p-3 text-sm" onclick="ansQ(this,false,'q-detect')">להוסיף דשן לכל השדה</div>
@@ -256,7 +256,7 @@
     <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-5 mb-5">
       <p class="font-bold text-amber-900 mb-2">🎯 מה אנחנו עושים כאן?</p>
       <p class="text-gray-700 text-sm">בשיעור 13 נעבור Design Thinking מסודר, אבל <b>עכשיו מתחילים לאסוף ניצוצות</b>. כל רעיון שגרם לכם להגיד "מגניב!" בשיעורים 1-9 — רשמו אותו. גם "טיפשי" ו"בלתי אפשרי" עכשיו, עלול להיות הבסיס לאבטיפוס בפברואר.</p>
-      <p class="text-xs text-gray-500 mt-2">💡 פנקס הרעיונות = אותו מאגר כמו "קיר סיעור מוחות" בקיר הכיתה (<a href="../wall.html" class="text-sky-600 underline">ראו wall.html</a>) — רק אישי</p>
+      <p class="text-xs text-gray-500 mt-2">💡 כשיגיע הזמן לבחור פרויקט גמר, תוכלו לחזור לרעיונות שכתבתם כאן.</p>
     </div>
     <div class="space-y-3 mb-5">
       <div class="idea-card p-4">
@@ -375,7 +375,8 @@ function buildDetective(){
   const z=document.getElementById('detective-zone');
   detectData.forEach((item,i)=>{
     const d=document.createElement('div');d.id='det-'+i;d.className='bg-gray-50 rounded-2xl p-4';
-    d.innerHTML=`<p class="font-bold text-sm text-gray-800 mb-2">${item.q}</p><div class="grid grid-cols-2 gap-2">${item.opts.map(o=>`<button class="quiz-opt p-2 text-sm" onclick="detectAns(${i},this,'${o}')">${o}</button>`).join('')}</div><div id="det-fb-${i}" class="hidden mt-2 rounded-xl p-2 text-sm"></div>`;
+    d.innerHTML=`<p class="font-bold text-sm text-gray-800 mb-2">${item.q}</p><div class="grid grid-cols-2 gap-2">${item.opts.map(o=>`<button class="quiz-opt p-2 text-sm" data-ok="${o === item.ans ? 1 : 0}" onclick="detectAns(${i},this,'${o}')">${o}</button>`).join('')}</div><div id="det-fb-${i}" class="hidden mt-2 rounded-xl p-2 text-sm"></div>`;
+    d.querySelector('.grid').dataset.retryContext=document.getElementById('q-detect').dataset.retryContext;
     z.appendChild(d);
   });
 }
@@ -387,38 +388,78 @@ function detectAns(i,el,ans){
   if(!ok)row.querySelectorAll('.quiz-opt').forEach(b=>{if(b.textContent===detectData[i].ans)b.classList.add('correct');});
   const fb=document.getElementById('det-fb-'+i);fb.className='mt-2 rounded-xl p-2 text-sm '+(ok?'bg-green-50 text-green-800':'bg-red-50 text-red-800');fb.textContent=ok?'✅ נכון!':'❌ '+detectData[i].ans;fb.classList.remove('hidden');
   detectDone++;
-  if(detectDone===3){document.getElementById('detective-done').classList.remove('hidden');document.getElementById('q-detect-wrap').classList.add('show');addLv(5);mascotSay('3/3! חוקר מרחוק מקצועי','🔍');}
+  if(detectDone===3){document.getElementById('detective-done').classList.remove('hidden');document.getElementById('q-detect-wrap').classList.add('show');addLv(5);mascotSay('סיימתם את ניתוח התמונה!','🔍');}
 }
 
-// P3.1: undo history for macro canvas
-const _canvasHist=[];
-function undoCanvas(){
-  if(!_canvasHist.length)return;_canvasHist.pop();
-  const c=document.getElementById('macro-canvas');const ctx=c.getContext('2d');
-  if(_canvasHist.length>0)ctx.putImageData(_canvasHist[_canvasHist.length-1],0,0);
-  else ctx.clearRect(0,0,c.width,c.height);
+// Store the drawing as normalized strokes, not an image or the undo buffer.
+// Bound the encoded size so a sketch leaves space for text in the same record.
+let sketch = [], drawing = null;
+const canvas9 = document.getElementById('macro-canvas');
+function renderSketch(){
+  const ctx = canvas9.getContext('2d');
+  ctx.clearRect(0,0,canvas9.width,canvas9.height);
+  ctx.strokeStyle='#1e40af';ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';
+  for (const line of sketch) {
+    ctx.beginPath();
+    line.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.stroke();
+  }
 }
-// Canvas drawing
+function saveSketch(){
+  const code = n => n.toString(36).padStart(2,'0');
+  const size = sketch.reduce((sum,s)=>sum+s.length,0);
+  const step = Math.max(1,Math.ceil(size/1200));
+  const strokes=sketch.slice(-200).map(line=>line.filter((p,i)=>i%step===0 || i===line.length-1)
+    .map(([x,y])=>code(x)+code(y)).join(''));
+  GC.savePassport('lesson9Sketch',{strokes,submitted:drawingSaved});
+}
+function restoreSketch(){
+  const old=GC.getPassport('lesson9Sketch');
+  if (!old || !Array.isArray(old.strokes)) return;
+  sketch=old.strokes.slice(-200).filter(s=>typeof s==='string' && /^(?:[a-z0-9]{4})+$/.test(s))
+    .map(s=>s.match(/.{4}/g).map(v=>[parseInt(v.slice(0,2),36),parseInt(v.slice(2),36)]));
+  drawingSaved=old.submitted===true;
+  if(drawingSaved){
+    document.getElementById('drawing-saved').classList.remove('hidden');
+    document.getElementById('q-macro-wrap').classList.add('show');
+  }
+  renderSketch();
+}
+function undoCanvas(){sketch.pop();renderSketch();saveSketch();}
+function clearCanvas(){sketch=[];renderSketch();saveSketch();}
 function initCanvas(){
-  const canvas=document.getElementById('macro-canvas');const ctx=canvas.getContext('2d');
-  canvas.width=canvas.offsetWidth||600;canvas.height=Math.min(280,canvas.offsetWidth*0.5);
-  let drawing=false,lx=0,ly=0;
-  ctx.strokeStyle='#1e40af';ctx.lineWidth=2;ctx.lineCap='round';
-  function saveH(){if(_canvasHist.length>25)_canvasHist.shift();_canvasHist.push(ctx.getImageData(0,0,canvas.width,canvas.height));}
-  function getPos(e){const r=canvas.getBoundingClientRect();if(e.touches)return{x:(e.touches[0].clientX-r.left)*(canvas.width/r.width),y:(e.touches[0].clientY-r.top)*(canvas.height/r.height)};return{x:(e.clientX-r.left)*(canvas.width/r.width),y:(e.clientY-r.top)*(canvas.height/r.height)};}
-  canvas.addEventListener('mousedown',e=>{drawing=true;saveH();const p=getPos(e);lx=p.x;ly=p.y;});
-  canvas.addEventListener('mousemove',e=>{if(!drawing)return;const p=getPos(e);ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(p.x,p.y);ctx.stroke();lx=p.x;ly=p.y;});
-  canvas.addEventListener('mouseup',()=>drawing=false);canvas.addEventListener('mouseleave',()=>drawing=false);
-  canvas.addEventListener('touchstart',e=>{e.preventDefault();drawing=true;saveH();const p=getPos(e);lx=p.x;ly=p.y;},{passive:false});
-  canvas.addEventListener('touchmove',e=>{e.preventDefault();if(!drawing)return;const p=getPos(e);ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(p.x,p.y);ctx.stroke();lx=p.x;ly=p.y;},{passive:false});
-  canvas.addEventListener('touchend',()=>drawing=false);
+  // The drawing panel starts hidden, so its offsetWidth is zero on load.
+  canvas9.width=600;canvas9.height=280;canvas9.style.touchAction='none';
+  const point=e=>{
+    const r=canvas9.getBoundingClientRect();
+    const scale=(d,w,n)=>Math.round(Math.max(0,Math.min(n,d*n/(w||1))));
+    return [scale(e.clientX-r.left,r.width,600),scale(e.clientY-r.top,r.height,280)];
+  };
+  canvas9.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    canvas9.setPointerCapture(e.pointerId);
+    drawing=[point(e)];sketch.push(drawing);
+  });
+  canvas9.addEventListener('pointermove',e=>{
+    if(!drawing || !e.isPrimary)return;
+    const p=point(e), last=drawing[drawing.length-1];
+    if(Math.hypot(p[0]-last[0],p[1]-last[1])<2)return;
+    drawing.push(p);renderSketch();
+  });
+  function finish(){if(drawing){drawing=null;saveSketch();}}
+  canvas9.addEventListener('lostpointercapture',finish);
+  canvas9.addEventListener('pointerup',finish);
+  restoreSketch();
+  if(window.GC_SYNC && GC_SYNC.initialPull) GC_SYNC.initialPull.then(()=>{
+    if(!drawing && !sketch.length && !drawingSaved)restoreSketch();
+  });
 }
-function clearCanvas(){_canvasHist.length=0;const c=document.getElementById('macro-canvas');c.getContext('2d').clearRect(0,0,c.width,c.height);}
 function saveDrawing(){
-  if(drawingSaved)return;drawingSaved=true;
+  if(drawingSaved)return;
+  drawingSaved=true;saveSketch();
   document.getElementById('drawing-saved').classList.remove('hidden');
   addLv(10);document.getElementById('q-macro-wrap').classList.add('show');
-  mascotSay('ציור מאקרו נשמר! הכיתה כולה תתחבר יחד','✏️');
+  mascotSay('ציור המאקרו נשמר!','✏️');
 }
 
 // Ideas
