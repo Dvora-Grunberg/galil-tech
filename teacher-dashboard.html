@@ -240,8 +240,10 @@ function tryLogin() {
 }
 
 function enterPage(res) {
+  document.getElementById('pw').value = '';
   document.getElementById('pw-gate').classList.add('hidden');
   document.getElementById('page').classList.remove('hidden');
+  GC_ID.refreshAccount();
   document.getElementById('class-teacher-label').textContent = res.label;
   populateClassSelect(res.classes);
   loadClass();
@@ -270,11 +272,6 @@ function maybeStartTeacherTutorial() {
   GC.Tutorial.start('teacher', steps);
 }
 
-(function () {
-  const savedPw = sessionStorage.getItem('gc_teacher_dash_pw');
-  const res = savedPw && window.GC_ROSTER && GC_ROSTER.findTeacher(savedPw);
-  if (res) enterPage(res);
-})();
 
 // ── CLASS ROSTER (מהענן) ─────────────────────────────────────────────────
 function populateClassSelect(classes) {
@@ -688,6 +685,14 @@ function doImport() {
     errEl.classList.remove('hidden');
   }
 }
+
+// Restore only after the dashboard's data source has been initialised.
+(function () {
+  const savedPw = sessionStorage.getItem('gc_teacher_dash_pw');
+  const res = savedPw && window.GC_ROSTER && GC_ROSTER.findTeacher(savedPw);
+  if (res) enterPage(res);
+  else if (savedPw) sessionStorage.removeItem('gc_teacher_dash_pw');
+})();
 
 // renderDashboard() נקרא מ-enterPage() אחרי כניסה מוצלחת (ראה שער הכניסה למעלה בקובץ),
 // ומחדש בכל doImport() — לא צריך קריאה נוספת כאן.

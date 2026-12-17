@@ -83,15 +83,19 @@ async function home(){
     assert.equal(el('#hero-next-cta').getAttribute('href'),'#lessons-section');
     assert(shown('.home-links')&&!shown('nav .teacher-only'));
     const staff=el('footer .home-staff');
-    staff.click(); // cancelled password prompt
+    assert.equal(el('nav #gc-account-control').getAttribute('aria-label'),'חשבון משתמש');
     assert(d.body.classList.contains('mode-student'));
     w.sessionStorage.setItem('gc_teacher_pw_ok','1');
     staff.click();
     assert(d.body.classList.contains('mode-teacher'));
+    assert.equal(el('nav .gc-staff-control button').textContent,'התנתקות');
+    assert(shown('nav .gc-staff-control'));
     assert.equal(d.activeElement,el('.home-intro .teacher-only h1'));
     assert(!shown('.home-links')&&!shown('.home-summary')&&!shown('.home-staff'));
     assert(shown('nav .teacher-only'));
     el('nav [onclick="switchToStudent()"]').click();
+    assert(shown('nav .gc-staff-control'));
+    assert.equal(w.sessionStorage.getItem('gc_teacher_pw_ok'),'1');
     assert(shown('.home-links')&&shown('.home-summary')&&shown('.home-staff'));
   }finally{w.close()}
 }

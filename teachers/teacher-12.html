@@ -7,13 +7,14 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <style>*{font-family:'Heebo',sans-serif;}</style>
+  <script defer src="../assets/identity.js"></script>
 </head>
 <body class="bg-gray-50">
 
 <div id="content">
 
 <!-- TOP BAR -->
-<div class="bg-sky-800 text-white py-5 px-8 flex flex-wrap justify-between items-center sticky top-0 z-50 shadow-lg gap-3">
+<div data-teacher-guide class="bg-sky-800 text-white py-5 px-8 flex flex-wrap justify-between items-center sticky top-0 z-50 shadow-lg gap-3">
   <div>
     <span class="text-xs text-sky-300">מערך שיעור · גליל-טק</span>
     <h1 class="text-2xl font-black">שיעור 12 – AI בחקלאות: בינה מלאכותית שיודעת לגדל</h1>
@@ -290,7 +291,7 @@
   </div>
 
   <!-- NOTES -->
-  <div class="bg-white rounded-3xl shadow-lg p-6">
+  <div data-guide-notes hidden class="bg-white rounded-3xl shadow-lg p-6">
     <h2 class="text-2xl font-black text-sky-900 mb-4">📝 הערות שלי לשיעור</h2>
     <textarea rows="5" placeholder="מה עבד, מה לשפר, אילו תובנות AI עלו..." class="w-full border-2 border-gray-200 rounded-2xl p-4 text-lg resize-none focus:border-sky-400 focus:outline-none" onchange="saveNotes(this.value)" id="notes"></textarea>
     <p class="text-xs text-gray-400 mt-1">נשמר אוטומטית בדפדפן</p>
@@ -304,7 +305,6 @@ function load(){
   const n=localStorage.getItem('t12notes');if(n)document.getElementById('notes').value=n;
 }
 function saveNotes(v){localStorage.setItem('t12notes',v);}
-load();
 </script>
 </body>
 </html>

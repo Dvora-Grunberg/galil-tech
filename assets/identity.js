@@ -12,16 +12,15 @@
   // מיקום הסקריפט המשותף קובע את שורש הלומדה, גם ב-GitHub Pages תחת
   // /galil-tech/ וגם בדפי שיעור שעומקם שונה. שומרים אותו בזמן טעינת הסקריפט.
   const identityScriptUrl = document.currentScript && document.currentScript.src;
-  function goToStudentHome() {
-    if (identityScriptUrl) {
-      location.replace(new URL('../index.html', identityScriptUrl).href);
-      return;
-    }
-    // גיבוי לסביבה שבה הסקריפט נטען שלא דרך תג script רגיל.
+  function courseURL(page) {
+    if (identityScriptUrl) return new URL('../' + page, identityScriptUrl).href;
     const path = location.pathname || '';
-    const prefix = /\/elementary\/lessons\/[^/]+$/.test(path) ? '../../'
-      : /\/(?:lessons|simulators)\/[^/]+$/.test(path) ? '../' : '';
-    location.replace(prefix + 'index.html');
+    const prefix = /\/elementary\/(?:lessons|teachers)\/[^/]+$/.test(path) ? '../../'
+      : /\/(?:lessons|teachers|simulators)\/[^/]+$/.test(path) ? '../' : '';
+    return prefix + page;
+  }
+  function goToStudentHome() {
+    location.replace(courseURL('index.html'));
   }
 
   function qs(name) {
@@ -127,9 +126,181 @@
   GC_ID.clearTeacherClassIdentity = function () {
     localStorage.removeItem(KEY_TEACHER_CLASS);
     localStorage.removeItem('gc_teacher_notes');
+    localStorage.removeItem('gc_teacher_notes_pending');
   };
 
-  // ── אזור חשבון אחיד בראש כל עמודי הלומדה לתלמידים ──
+  // The staff area and the dashboard have separate existing gates. Their
+  // session keys control this UI only; neither grants access to the other.
+  const guidePath = /(?:^|\/)((?:elementary\/)?teachers\/teacher-(?:intro|0[1-9]|1[0-7])\.html)$/;
+  const guide = (location.pathname || '').match(guidePath)?.[1];
+  const classPage = /\/teacher-class\.html$/.test(location.pathname);
+  const dashboard = /\/teacher-dashboard\.html$/.test(location.pathname);
+  const staffEntry = classPage && qs('entry') === 'staff';
+  const staffLogoutKey = 'gc_teacher_logout';
+  const teacherArea = () => sessionStorage.getItem('gc_teacher_pw_ok') === '1';
+  const teacherActive = () => teacherArea() || !!sessionStorage.getItem('gc_teacher_dash_pw');
+  function clearStaffSession() {
+    for (const key of ['teacher','gc_teacher_pw_ok','gc_teacher_dash_pw']) sessionStorage.removeItem(key);
+  }
+  // sessionStorage belongs to a tab. Revoke old tabs before the inline gates
+  // can restore them, including tabs returning from the back-forward cache.
+  function checkStaffLogout() {
+    const logout = localStorage.getItem(staffLogoutKey);
+    if (!logout || logout === sessionStorage.getItem(staffLogoutKey)) return false;
+    const active = teacherActive();
+    clearStaffSession();
+    sessionStorage.setItem(staffLogoutKey,logout);
+    return active;
+  }
+  checkStaffLogout();
+  function closeStaffPage() {
+    const page = document.getElementById('page');
+    if (page && (dashboard || classPage)) page.hidden = true;
+    document.getElementById('gc-tc-modal')?.remove();
+    const privateNotes = document.querySelector('[data-guide-notes]');
+    if (privateNotes) {
+      privateNotes.hidden = true;
+      privateNotes.querySelector('textarea').value = '';
+    }
+    sessionStorage.setItem('gc_id_skipped','1');
+    goToStudentHome();
+  }
+  function verifyStaffPage() {
+    const revoked = checkStaffLogout();
+    if (revoked || (staffPageWasOpen && (!teacherActive() || openedAfterLogout !== localStorage.getItem(staffLogoutKey)))) {
+      closeStaffPage();
+      return false;
+    }
+    return true;
+  }
+  let staffPageWasOpen = teacherActive();
+  const openedAfterLogout = localStorage.getItem(staffLogoutKey);
+  window.addEventListener('storage', event => {
+    if (event.key === staffLogoutKey) verifyStaffPage();
+  });
+
+  // Use the original masked teacher password field. No credential is copied
+  // to guides, passed in a URL or used in place of a dashboard password.
+  GC_ID.openTeacherLogin = function () {
+    if (teacherArea() && typeof window.switchToTeacher === 'function') {
+      window.switchToTeacher();
+      renderBadge();
+      return;
+    }
+    const dest = 'teacher-class.html?entry=staff' + (guide ? '&guide=' + encodeURIComponent(guide) : '');
+    location.replace(courseURL(dest));
+  };
+  function setupStaffGate() {
+    const gate = document.getElementById('pw-gate');
+    if (!gate || gate.classList.contains('hidden')) return;
+    if (staffEntry) {
+      document.title = 'כניסה לצוות ההוראה | גדלים למחר';
+      gate.querySelector('h1').textContent = 'כניסה לצוות ההוראה';
+      gate.querySelector('p').textContent = 'מרכז ההוראה · גדלים למחר';
+      const label = document.createElement('label');
+      label.className = 'block text-sm text-gray-500 mb-3';
+      label.textContent = 'בית ספר (לא חובה)';
+      const school = document.createElement('input');
+      school.id = 'gc-staff-school';
+      school.className = 'w-full border-2 rounded-xl p-3 mt-1 text-center';
+      school.value = GC_ID.getTeacherIdentity()?.school || '';
+      label.append(school);
+      gate.querySelector('button').before(label);
+      school.onkeydown = e => { if (e.key === 'Enter') gate.querySelector('button').click(); };
+    }
+    const input = document.getElementById('pw');
+    input.setAttribute('aria-label',input.placeholder);
+    input.focus();
+    const bar = document.createElement('nav');
+    bar.id = 'gc-staff-gate';
+    bar.className = 'bg-green-800 text-white sticky top-0 z-50 shadow-xl';
+    bar.innerHTML = '<div class="max-w-7xl mx-auto px-4 py-3"><a href="index.html" class="text-lg font-black">🌱 גדלים למחר</a></div>';
+    gate.before(bar);
+    if (staffEntry) {
+      const dashboardLink = document.createElement('a');
+      dashboardLink.href = 'teacher-dashboard.html';
+      dashboardLink.className = 'block mt-4 text-sm font-bold text-green-700';
+      dashboardLink.textContent = '📊 כניסה ישירה ללוח הבקרה למורה';
+      gate.querySelector('button').after(dashboardLink);
+      const back = qs('guide');
+      if (back && back.match(guidePath)?.[1] === back) {
+        const cancel = gate.querySelector('a[href="index.html"]');
+        cancel.href = courseURL(back);
+        cancel.textContent = 'חזרה למערך ללא כניסה';
+      }
+    }
+  }
+  function completeStaffEntry() {
+    const school = document.getElementById('gc-staff-school')?.value.trim();
+    if (school) GC_ID.setTeacherIdentity({school,savedAt:Date.now()});
+    const back = qs('guide');
+    // Accept only an exact course-relative guide path, never a URL.
+    const target = back && back.match(guidePath)?.[1] === back ? back : 'index.html';
+    location.replace(courseURL(target));
+  }
+  async function finishTeacherNotes() {
+    if (!localStorage.getItem('gc_teacher_notes_pending')) return true;
+    let timer;
+    try {
+      const timeout = new Promise(resolve => { timer = setTimeout(resolve,4000); });
+      await Promise.race([window.GC_SYNC?.pushTeacherNotesNow?.(),timeout]);
+    } catch (_) { /* keep pending until a confirmed write */ }
+    finally { clearTimeout(timer); }
+    return !localStorage.getItem('gc_teacher_notes_pending') ||
+      confirm('חלק מההערות של הכיתה עדיין לא נשמרו בענן. אם תמשיכו הן עלולות להימחק מהמחשב. להמשיך בכל זאת?');
+  }
+  let leavingStaff = false;
+  GC_ID.logoutTeacher = async function () {
+    if (leavingStaff || !teacherActive()) return false;
+    const message = 'להתנתק מחשבון המורה בכל הלשוניות בדפדפן הזה?' +
+      (GC_ID.getIdentity() ? '\nחשבון התלמידים יישאר מחובר.' : '');
+    if (!confirm(message)) return false;
+    leavingStaff = true;
+    try {
+      if (!(await finishTeacherNotes())) return false;
+      GC_ID.clearTeacherIdentity();
+      GC_ID.clearTeacherClassIdentity();
+      clearStaffSession();
+      const now = String(Date.now());
+      sessionStorage.setItem(staffLogoutKey,now);
+      localStorage.setItem(staffLogoutKey,now);
+      closeStaffPage();
+      return true;
+    } finally { leavingStaff = false; }
+  };
+  function renderTeacherControl(account) {
+    const active = teacherActive();
+    staffPageWasOpen = active;
+    account.setAttribute('aria-label','חשבון מורה');
+    account.classList.add('gc-staff-control');
+    const label = document.createElement(active ? 'a' : 'span');
+    label.className = 'gc-account-label';
+    label.textContent = '👨‍🏫 מורה';
+    if (active) {
+      label.href = courseURL(teacherArea() ? 'index.html' : 'teacher-dashboard.html');
+      label.title = teacherArea() ? 'מרכז ההוראה' : 'לוח בקרה למורה';
+      label.setAttribute('aria-label',label.title);
+      if (teacherArea()) label.onclick = () => sessionStorage.setItem('teacher','1');
+    }
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'gc-account-action';
+    action.textContent = active ? 'התנתקות' : 'כניסה לחשבון';
+    action.onclick = async function () {
+      if (!active) {
+        const field = document.getElementById('pw');
+        if (field) field.focus();
+        else GC_ID.openTeacherLogin();
+        return;
+      }
+      action.disabled = true;
+      try { await GC_ID.logoutTeacher(); }
+      finally { action.disabled = false; }
+    };
+    account.append(label,action);
+  }
+
+  // Shared controls for staff and students.
   // למורה ולמנהל/ת יש מנגנון זיהוי נפרד; לא מציגים אצלם את חשבון התלמיד.
   function studentAccountPage() {
     const path = location.pathname || '';
@@ -147,28 +318,36 @@
     '#gc-account-control .gc-account-action{border:0;background:#fff;color:#14532d;padding:8px 11px;border-radius:8px;font:800 .83rem/1.2 Heebo,Arial,sans-serif;min-height:36px;white-space:nowrap;cursor:pointer;flex-shrink:0}',
     '#gc-account-control .gc-account-action:hover{background:#dcfce7}',
     '#gc-account-control .gc-account-action:disabled{opacity:.65;cursor:wait}',
-    '#gc-account-control button:focus-visible,#gc-account-control summary:focus-visible{outline:3px solid #bef264;outline-offset:3px}',
+    '#gc-account-control a:focus-visible,#gc-account-control button:focus-visible,#gc-account-control summary:focus-visible{outline:3px solid #bef264;outline-offset:3px}',
     '#gc-account-control details{min-width:0;position:relative}',
     '#gc-account-control summary{cursor:pointer;list-style:none;padding:5px 2px}',
     '#gc-account-control summary::-webkit-details-marker{display:none}',
     '#gc-account-control summary:after{content:"▾";font-size:.75rem}',
     '#gc-account-control .gc-account-details{position:absolute;top:calc(100% + 12px);left:0;background:#fff;color:#14532d;border:1px solid #d1fae5;box-shadow:0 8px 25px rgba(0,0,0,.18);border-radius:12px;min-width:175px;max-width:240px;padding:12px;z-index:51;white-space:normal;overflow-wrap:anywhere;font-weight:500}',
     '#gc-account-control .gc-account-details p{margin:2px 0}',
-    '.mode-teacher #gc-account-control{display:none!important}',
+    '.gc-account-nav-inner[data-teacher-guide]{grid-template-columns:minmax(0,1fr) auto;gap:12px}',
+    '.gc-account-nav-inner[data-teacher-guide]>:nth-child(2){grid-column:1/-1!important;grid-row:2!important;justify-content:flex-start!important}',
+    '[data-teacher-guide]>#gc-account-control{grid-column:2}',
+    '#gc-staff-gate + #pw-gate{min-height:calc(100vh - 75px)}',
+    '@media(max-width:600px){[data-teacher-guide].gc-account-nav-inner{padding:12px;gap:10px}[data-teacher-guide] h1{grid-column:1/-1;grid-row:2}[data-teacher-guide]>:first-child{display:contents}[data-teacher-guide]>:first-child>span{grid-column:1;grid-row:1}.gc-account-nav-inner[data-teacher-guide]>:nth-child(2){grid-row:3!important}}',
     '@media(max-width:900px){.gc-account-nav-inner{grid-template-columns:minmax(0,1fr) auto;gap:8px 10px}.gc-account-nav-inner> :not(:first-child):not(#gc-account-control){grid-column:1/-1;grid-row:2;justify-content:center}.gc-account-nav-inner>#gc-account-control{grid-column:2;grid-row:1}#gc-account-control .gc-account-name{max-width:100px}}',
     '@media(max-width:420px){#gc-account-control{gap:5px;padding:4px 5px}#gc-account-control .gc-account-name{max-width:78px}#gc-account-control .gc-account-action{font-size:.76rem;padding:7px 8px}.gc-account-nav-inner> :first-child{overflow-wrap:anywhere;font-size:.95rem}}',
     '@media print{#gc-account-control{display:none!important}}'
   ].join('\n');
   let lastAccountKey = accountKey(GC_ID.getIdentity());
   function renderBadge() {
-    if (!document.body || !document.querySelector || !studentAccountPage()) return;
+    if (!document.body || !document.querySelector) return;
+    const teacherPage = guide || classPage || dashboard;
+    if (!teacherPage && !studentAccountPage()) return;
+    const gate = document.getElementById('gc-staff-gate');
+    if (gate && document.getElementById('pw-gate')?.classList.contains('hidden')) gate.remove();
     const old = document.getElementById('gc-id-badge');
     if (old) old.remove();
     const existing = document.getElementById('gc-account-control');
     if (existing) existing.remove();
-    const nav = document.querySelector('nav');
-    if (!nav) return;
-    const container = nav.firstElementChild || nav;
+    const nav = document.querySelector(guide ? '[data-teacher-guide]' : 'nav');
+    if (!nav || ((dashboard || classPage) && !document.getElementById('pw-gate'))) return;
+    const container = guide ? nav : nav.firstElementChild || nav;
     nav.classList.add('gc-account-nav');
     container.classList.add('gc-account-nav-inner');
     if (!document.getElementById('gc-account-style')) {
@@ -181,6 +360,11 @@
     lastAccountKey = accountKey(id);
     const account = document.createElement('div');
     account.id = 'gc-account-control';
+    if (teacherPage || teacherActive()) {
+      renderTeacherControl(account);
+      container.appendChild(account);
+      return;
+    }
     account.setAttribute('aria-label', 'חשבון משתמש');
     const action = document.createElement('button');
     action.type = 'button';
@@ -231,7 +415,7 @@
 
   // אם חשבון הוחלף בלשונית אחרת, לא משאירים על המסך שיעור/דרכון של חשבון קודם.
   function refreshAccountContext() {
-    if (!studentAccountPage()) return;
+    if (!studentAccountPage() || teacherActive()) return;
     const current = GC_ID.getIdentity();
     if (accountKey(current) !== lastAccountKey) {
       if (!current) sessionStorage.setItem('gc_id_skipped', '1');
@@ -244,7 +428,10 @@
   });
   // חזרה לעמוד שהדפדפן שמר בזיכרון לאחר התנתקות לא תחשוף את החשבון הישן.
   window.addEventListener('pageshow', function (event) {
-    if (event.persisted) refreshAccountContext();
+    if (event.persisted && verifyStaffPage()) {
+      if (guide || dashboard || classPage) renderBadge();
+      else refreshAccountContext();
+    }
   });
 
   function esc(s) {
@@ -318,6 +505,7 @@
       '<button id="gc-id-forgot" type="button" style="' + linkStyle + '">שכחתם את הקוד?</button>' +
       '<div style="border-top:1px solid #e5e7eb;margin-top:7px;padding-top:11px;font-size:.85rem;color:#4b5563;">' +
       'עוד לא נרשמתם? <button id="gc-id-register" type="button" style="' + linkStyle + '">רישום בפעם הראשונה</button></div>' +
+      '<button id="gc-id-staff" type="button" style="' + linkStyle + '">👨‍🏫 כניסה לצוות ההוראה</button>' +
       '</div>' +
       '<div id="gc-id-help" hidden style="text-align:center;color:#374151;font-size:.95rem;line-height:1.7;">' +
       '<p>פנו למדריך או למדריכה ובקשו את הקוד האישי שלכם. אפשר למצוא אותו ברשימת התלמידים של הכיתה.</p>' +
@@ -332,6 +520,7 @@
     document.body.appendChild(overlay);
 
     const el = (id) => overlay.querySelector('#gc-id-' + id);
+    el('staff').onclick = GC_ID.openTeacherLogin;
     const form = el('form'), name = el('name'), lastname = el('lastname'), code = el('existing-code');
     const school = el('school'), className = el('class'), submit = el('submit');
     let mode = 'login', busy = false, needsClass = false, registeredId = null, pendingId = null, legacyRow = null;
@@ -566,6 +755,7 @@
   };
 
   GC_ID.ensureStudentIdentity = function () {
+    if (teacherActive()) return;
     const urlSchool = qs('school'), urlClass = qs('class'), urlStudent = qs('student'), urlName = qs('name');
     if (urlSchool || urlClass || urlStudent) {
       // קישור עם פרמטרים (למשל ששיתפה המורה) — מאמצים ושומרים בלי לשאול שוב
@@ -605,8 +795,11 @@
       '<input id="gc-tc-existing-code" maxlength="4" style="width:100%;padding:10px;border:2px solid #e5e7eb;border-radius:10px;font-size:1.2rem;text-align:center;letter-spacing:6px;box-sizing:border-box;" placeholder="1234">' +
       '<button id="gc-tc-existing-go" style="width:100%;margin-top:8px;background:#166534;color:white;border:none;padding:10px;border-radius:10px;font-weight:800;cursor:pointer;">המשך/י</button>' +
       '</div>' +
-      '</div>';
+      '<div style="display:flex;justify-content:space-between;align-items:center;color:#166534;font-size:.9rem;">' +
+      '<a href="index.html">חזרה למרכז ההוראה</a>' +
+      '<button id="gc-tc-logout" type="button" style="padding:8px;font-weight:bold">התנתקות</button></div></div>';
     document.body.appendChild(overlay);
+    document.getElementById('gc-tc-logout').onclick = GC_ID.logoutTeacher;
 
     function fields() {
       return {
@@ -646,52 +839,55 @@
       const code = document.getElementById('gc-tc-existing-code').value.trim();
       if (!/^\d{4}$/.test(code)) { alert('קוד צריך להיות 4 ספרות'); return; }
       if (finish(code)) {
-        if (window.GC_SYNC && typeof GC_SYNC.pullTeacherMine === 'function') GC_SYNC.pullTeacherMine();
         if (onReady) onReady(GC_ID.getTeacherClassIdentity());
       }
     };
   }
 
-  // תג זיהוי מורה+כיתה - נפרד מתג התלמיד/ה (renderBadge), רק בעמוד teacher-class.html.
+  // Keep switching classes separate from signing out of all teacher areas.
   function renderTeacherClassBadge() {
-    if (!document.body) return;
-    const old = document.getElementById('gc-tc-badge');
-    if (old) old.remove();
-    const t = GC_ID.getTeacherClassIdentity();
-    if (!t) return;
-    const b = document.createElement('div');
-    b.id = 'gc-tc-badge';
-    b.style.cssText = 'position:fixed;bottom:10px;right:10px;z-index:9998;background:white;border:2px solid #d1fae5;border-radius:16px;padding:6px 12px;font-family:Heebo,sans-serif;font-size:.72rem;color:#166534;box-shadow:0 2px 10px rgba(0,0,0,.12);direction:rtl;cursor:pointer;max-width:230px;line-height:1.5;';
-    b.innerHTML = '🍎 ' + esc(t.school || '—') + ' · ' + esc(t.className || '—') + '<br><b>' + esc(t.teacherName || 'מורה') + '</b> (' + esc(t.code || '----') + ') · <span style="text-decoration:underline">להחליף כיתה</span>';
-    b.onclick = function () {
-      if (confirm('להחליף לכיתה אחרת? (ההערות של הכיתה הנוכחית שמורות בענן תחת הקוד ' + esc(t.code || '----') + ' - יחזרו אם תיכנסו איתו שוב)')) {
-        GC_ID.clearTeacherClassIdentity();
-        location.reload();
-      }
+    if (!classPage || document.getElementById('gc-switch-class')) return;
+    const change = document.createElement('button');
+    change.id = 'gc-switch-class';
+    change.type = 'button';
+    change.className = 'hover:text-lime-300';
+    change.textContent = '🍎 החלפת כיתה';
+    change.onclick = async () => {
+      if (!confirm('לעבור לכיתה אחרת?')) return;
+      if (!(await finishTeacherNotes())) return;
+      GC_ID.clearTeacherClassIdentity();
+      location.reload();
     };
-    document.body.appendChild(b);
+    document.querySelector('#page nav a[href="index.html"]:last-child').parentElement.append(change);
   }
 
-  // חוסם עד שנבחרה כיתה (בניגוד לתלמיד/ה - אין "דלג/י", כי בלי זהות אין מה להציג בדף
-  // הזה בכלל). קורא ל-teacher-class.html בלבד, לא לכל עמוד.
+  // Called by the existing teacher-class password gate only after validation.
   GC_ID.ensureTeacherClassIdentity = function (onReady) {
-    const existing = GC_ID.getTeacherClassIdentity();
-    if (existing) { renderTeacherClassBadge(); if (onReady) onReady(existing); return; }
-    const show = function () { showTeacherClassModal(null, onReady); };
-    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
-  };
-
-  // ── מורה: זיהוי בית-ספר קליל, לא חוסם (שלב 9ג — הרשאות אמיתיות רק ב-9ד/9ה) ──
-  GC_ID.ensureTeacherIdentity = function () {
-    const existing = GC_ID.getTeacherIdentity();
-    if (existing && existing.school) return existing;
-    const school = prompt('לאיזה בית ספר את/ה שייכ/ת? (לתיוג בלבד כרגע — הפרדת הרשאות אמיתית תיבנה בהמשך)');
-    if (school && school.trim()) {
-      GC_ID.setTeacherIdentity({ school: school.trim(), savedAt: Date.now() });
+    if (!classPage || !teacherArea()) return;
+    sessionStorage.setItem('teacher','1');
+    function ready() {
+      document.getElementById('pw').value = '';
+      if (staffEntry) { completeStaffEntry(); return; }
+      renderBadge();
+      const existing = GC_ID.getTeacherClassIdentity();
+      if (!existing) { showTeacherClassModal(null,onReady); return; }
+      renderTeacherClassBadge();
+      if (onReady) onReady(existing);
     }
-    return GC_ID.getTeacherIdentity();
+    // Initialisation needs the class page's lesson titles to be defined.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',ready,{once:true});
+    else ready();
   };
 
+  GC_ID.ensureTeacherIdentity = GC_ID.getTeacherIdentity;
+  GC_ID.refreshAccount = renderBadge;
   window.addEventListener('gc:identity', renderBadge);
-  window.addEventListener('DOMContentLoaded', renderBadge);
+  window.addEventListener('DOMContentLoaded', () => {
+    if (dashboard || classPage) setupStaffGate();
+    if (guide && teacherArea()) {
+      const notes = document.querySelector('[data-guide-notes]');
+      if (notes) { notes.hidden = false; window.load(); }
+    }
+    renderBadge();
+  });
 })();

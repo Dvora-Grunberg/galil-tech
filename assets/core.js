@@ -1103,18 +1103,27 @@ document.addEventListener('DOMContentLoaded', function studentHome() {
   const leaves = document.getElementById('hero-lv');
   const note = document.getElementById('lessons-progress-note');
 
-  // Move the existing button so the staff sign-in path remains unchanged.
+  // Retain the original staff button and open the shared password screen.
   staff.type = 'button';
   staff.classList.add('student-only','home-staff','font-bold','mt-4');
-  staff.textContent = '👨‍🏫 כניסה לצוות ההוראה';
+  staff.textContent = sessionStorage.getItem('gc_teacher_pw_ok') === '1' ? '👨‍🏫 חזרה למרכז ההוראה' : '👨‍🏫 כניסה לצוות ההוראה';
   document.querySelector('footer').append(staff);
-  staff.addEventListener('click', () => {
+  staff.onclick = function () {
+    GC_ID.openTeacherLogin();
     if (!document.body.classList.contains('mode-teacher')) return;
     const title = hero.querySelector('.teacher-only h1');
     title.tabIndex = -1;
     title.focus({preventScroll:true});
     window.scrollTo(0,0);
-  });
+  };
+  const studentView = nav.querySelector('[onclick="switchToStudent()"]');
+  if (studentView) {
+    studentView.textContent = 'תצוגת תלמידים';
+    studentView.addEventListener('click', () => {
+      staff.textContent = '👨‍🏫 חזרה למרכז ההוראה';
+      GC_ID.refreshAccount();
+    });
+  }
 
   // Keep the original header and hero nodes, including their styles and emoji.
   nav.setAttribute('aria-label','ניווט ראשי');

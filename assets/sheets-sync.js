@@ -237,6 +237,7 @@
   // אצל תלמידים, לא 17 שדות נפרדים. לא נטען אוטומטית בכל דף (בניגוד ל-pullMine למעלה) -
   // רק teacher-class.html קורא ל-pullTeacherMine במפורש, כי זה רלוונטי רק שם.
   let teacherSyncTimer = null;
+  let teacherWrite = Promise.resolve();
   function teacherCollectPayload() {
     const t = window.GC_ID && GC_ID.getTeacherClassIdentity && GC_ID.getTeacherClassIdentity();
     if (!t) return null;
@@ -248,17 +249,31 @@
     };
   }
   GC_SYNC.pushTeacherNotesNow = function () {
+    clearTimeout(teacherSyncTimer);
+    teacherSyncTimer = null;
     const c = cfg();
     if (!c.enabled || !c.url) return Promise.resolve({ skipped: true, reason: 'sync disabled' });
     const payload = teacherCollectPayload();
     if (!payload) return Promise.resolve({ skipped: true, reason: 'no teacher identity' });
-    return fetch(c.url, { method: 'POST', body: JSON.stringify(payload) })
-      .then((r) => r.json())
-      .catch((err) => ({ ok: false, error: String(err) }));
+    // Keep the last edit ahead of logout, even when a previous save is in flight.
+    const identity = localStorage.getItem('gc_teacher_class_identity');
+    localStorage.setItem('gc_teacher_notes_pending','1');
+    teacherWrite = teacherWrite.then(async () => {
+      if (identity !== localStorage.getItem('gc_teacher_class_identity')) return {skipped:true};
+      const response = await fetch(c.url, { method: 'POST', body: JSON.stringify(payload) });
+      const result = await response.json();
+      if (result.ok && identity === localStorage.getItem('gc_teacher_class_identity') &&
+          payload.notes_json === (localStorage.getItem('gc_teacher_notes') || '{}')) {
+        localStorage.removeItem('gc_teacher_notes_pending');
+      }
+      return result;
+    }).catch((err) => ({ ok: false, error: String(err) }));
+    return teacherWrite;
   };
   // סנכרון מבוזבז קצר (1.5 שניות) - קצר יותר מזה של תלמידים (3 שניות) כי הערות טקסט
   // חופשי, לא רוצים לאבד הרבה אם המורה סוגר/ת טאב מהר אחרי הקלדה.
   GC_SYNC.scheduleTeacherSync = function () {
+    localStorage.setItem('gc_teacher_notes_pending','1');
     clearTimeout(teacherSyncTimer);
     teacherSyncTimer = setTimeout(function () { teacherSyncTimer = null; GC_SYNC.pushTeacherNotesNow(); }, 1500);
   };
@@ -267,11 +282,13 @@
     if (!c.enabled || !c.url) return Promise.resolve({ skipped: true, reason: 'sync disabled' });
     const t = window.GC_ID && GC_ID.getTeacherClassIdentity && GC_ID.getTeacherClassIdentity();
     if (!t) return Promise.resolve({ skipped: true, reason: 'no teacher identity' });
+    const identity = localStorage.getItem('gc_teacher_class_identity');
     const url = c.url + '?token=' + encodeURIComponent(c.token) + '&type=teacher_notes' +
       '&school=' + encodeURIComponent(t.school || '') +
       '&class=' + encodeURIComponent(t.className || '') +
       '&code=' + encodeURIComponent(t.code || '');
     return fetch(url).then((r) => r.json()).then((resp) => {
+      if (identity !== localStorage.getItem('gc_teacher_class_identity')) return {skipped:true};
       if (!resp.ok || !resp.rows || !resp.rows.length) return resp;
       const row = resp.rows[0];
       const localNotes = localStorage.getItem('gc_teacher_notes');
