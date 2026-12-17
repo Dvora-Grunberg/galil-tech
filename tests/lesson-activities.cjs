@@ -129,6 +129,20 @@ async function run(){
   assert.equal(passport.lessonProgress['middle:2'].fields['passport-2'],'ב');
   const edited=await open('middle',2,{passport1:JSON.stringify(passport)});
   assert.equal(edited.d.querySelector('#passport-2').value,'ב');edited.close();
+  // An existing three-lesson streak used to pay ten extra leaves whenever
+  // a correct answer was replayed. A genuinely new streak still pays once.
+  await check({n:2,store:{ls1:50,ls2:40,ls3:30,gc_unlocked_through:4},act(a){
+    a.d.querySelector('#w1 [data-correct]').click();
+    assert.equal(savedScore(a,2),45);
+  },after(a){
+    assert.equal(savedScore(a,2),45);
+    assert.equal(a.d.getElementById('lc').textContent,'45');
+    a.d.querySelector('#w2 [data-correct]').click();assert.equal(savedScore(a,2),50);
+  }});
+  await check({n:2,store:{ls1:5,ls3:5},act(a){
+    a.d.querySelector('#w1 [data-correct]').click();assert.equal(savedScore(a,2),15);
+    assert.equal(a.d.getElementById('lc').textContent,'15');
+  },after(a){assert.equal(savedScore(a,2),15);}});
   const early=await open('elementary',2,{gc_unlocked_through:'5'});
   try{assert(early.buttons()[1].disabled);early.d.querySelector('#w1 [data-correct]').click();await tick();
     const newer=await open('elementary',2,early.cache());assert(newer.buttons()[1].disabled);newer.close();

@@ -563,6 +563,8 @@ GC._showComboToast = function(combo, mult) {
 // Override ansQ to apply combo logic
 const _ansQBase = ansQ;
 ansQ = function(el, correct, qid) {
+  // Reopening a recorded choice needs only the UI and follow-up questions.
+  if (GC.restoringLesson) return _ansQBase(el, correct, qid);
   // Update combo counter BEFORE base call (which calls addLeaves)
   if (correct) {
     GC._combo++;
@@ -683,6 +685,7 @@ GC._showAchievementToast = function(def) {
 };
 
 GC._checkAchievements = function() {
+  if (GC.restoringLesson) return;
   const earned = GC.getLeavesEarned();
   const lvlIdx = GC.LEVELS.map(l=>l[0]).filter(t=>earned>=t).length - 1;
   const levelKeys = ['','','level_2','level_3','level_4','level_5'];
@@ -703,12 +706,13 @@ GC.getStreak = function() {
   return streak;
 };
 
-GC._lastStreakBonus = -1;
+// Existing scores on page load are the baseline, not a new three-lesson milestone.
+GC._lastStreakBonus = Math.floor(GC.getStreak() / 3);
 GC._checkStreak = function() {
   const streak = GC.getStreak();
   // Bonus every 3 consecutive lessons
   const bonus = Math.floor(streak / 3);
-  if (bonus > 0 && bonus !== GC._lastStreakBonus) {
+  if (!GC.restoringLesson && bonus > GC._lastStreakBonus) {
     GC._lastStreakBonus = bonus;
     if (streak % 3 === 0) {
       // Just hit a new multiple of 3
@@ -719,7 +723,8 @@ GC._checkStreak = function() {
       // Add bonus directly (not via addLeaves to avoid recursion)
       if (GC._lid) {
         const cur = parseInt(localStorage.getItem('ls' + GC._lid) || '0');
-        localStorage.setItem('ls' + GC._lid, cur + 10);
+        GC._lv = Math.min(cur + 10, GC.LESSON_MAX?.[GC._lid] ?? Infinity);
+        localStorage.setItem('ls' + GC._lid, GC._lv);
         GC._syncLeafDisplay();
       }
       GC.playSound('achievement');

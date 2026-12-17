@@ -126,6 +126,8 @@
       const remote = parseInt(row[key] || 0);
       if (remote > local) localStorage.setItem(key, remote);
     }
+    // A streak restored from another device has already been earned.
+    if (window.GC && typeof GC.getStreak === 'function') GC._lastStreakBonus = Math.floor(GC.getStreak() / 3);
     const localSpent = parseInt(localStorage.getItem('leaves_spent') || '0');
     const remoteSpent = parseInt(row.leaves_spent || 0);
     if (remoteSpent > localSpent) localStorage.setItem('leaves_spent', remoteSpent);
