@@ -115,7 +115,6 @@
       <div class="text-center">
         <div class="text-5xl font-black text-lime-600" id="dash-total">0</div>
         <p class="text-gray-500 text-sm">עלים כולל 🌿</p>
-        <div class="mt-1 text-sm text-gray-400">יתרה לחנות: <b id="dash-balance">0</b></div>
       </div>
     </div>
   </div>
@@ -426,7 +425,6 @@ function renderDashboard() {
 // ── HEADER ────────────────────────────────────────────────────────────────
 function renderHeader() {
   const earned = getLeavesEarned();
-  const balance = Math.max(0, earned - parseInt(getData('leaves_spent') || '0'));
   const levels = GC && GC.LEVELS ? GC.LEVELS : [[0,'🌱 זרע'],[150,'🌿 שתיל'],[400,'🌳 צמח צעיר'],[700,'🌻 פורח'],[1050,'🏆 חקלאי העתיד']];
   const plantEmojis = ['🌱','🌿','🌳','🌻','🌾'];
   const lvlIdx = Math.min(levels.map(l=>l[0]).filter(t=>earned>=t).length - 1, 4);
@@ -446,7 +444,6 @@ function renderHeader() {
   document.getElementById('dash-name').textContent = name;
   document.getElementById('dash-level').textContent = levelName;
   document.getElementById('dash-total').textContent = earned;
-  document.getElementById('dash-balance').textContent = balance;
   document.getElementById('dash-streak').textContent = streak + ' שיעורים ברצף';
   document.getElementById('dash-achievements-count').textContent = achCount + ' הישגים';
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>חנות העלים - חקלאי העתיד</title>
+  <title>גדלים למחר</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
   <script src="assets/identity.js"></script>
@@ -18,11 +18,17 @@
       <div class="flex gap-4 text-sm">
         <a href="index.html" class="hover:text-lime-300">🏠</a>
         <a href="leaves.html" class="hover:text-lime-300">🏆 עלים</a>
-        <a href="wall.html" class="hover:text-lime-300">🛠 קיר</a>
         <a href="journey.html" class="hover:text-lime-300">📌 מסע</a>
       </div>
     </div>
   </nav>
+  <main class="text-center py-12 px-6">
+    <h1 class="text-2xl font-bold text-green-900 mb-6">העמוד הזה אינו זמין כרגע</h1>
+    <a href="index.html" class="font-bold underline text-green-800">חזרה לעמוד הבית</a>
+  </main>
+
+  <!-- Inactive while this feature is hidden. Old bookmarks retain a safe way home. -->
+  <template id="inactive-feature">
 
   <div class="max-w-5xl mx-auto px-6 py-12">
     <h1 class="text-5xl font-black text-center mb-2">🛒 חנות העלים</h1>
@@ -93,5 +99,6 @@
       renderCatalog();
     });
   </script>
+  </template>
 </body>
 </html>

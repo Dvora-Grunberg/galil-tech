@@ -17,16 +17,14 @@
       <a href="index.html" class="text-xl font-bold">🌱 גדלים למחר</a>
       <div class="flex gap-4 text-sm">
         <a href="index.html" class="hover:text-lime-300">🏠</a>
-        <a href="shop.html" class="hover:text-lime-300">🛒 חנות</a>
-        <a href="journey.html" class="hover:text-lime-300">📌 מסע</a>
-        <a href="wall.html" class="hover:text-lime-300">🛠 קיר</a>
+        <a href="journey.html" class="hover:text-lime-300">📌 המסע שלי</a>
       </div>
     </div>
   </nav>
 
   <div class="max-w-4xl mx-auto px-6 py-12">
     <h1 class="text-5xl font-black text-center mb-2">🌿 העלים שלי</h1>
-    <p class="text-center text-gray-500 mb-10">רמות + חנות עלים בנפרד, ראו <a href="shop.html" class="text-green-700 underline">חנות העלים →</a></p>
+    <p class="text-center text-gray-500 mb-10">כאן אפשר לראות כמה עלים צברתם וכמה נשארו עד לרמה הבאה.</p>
 
     <div class="bg-white rounded-3xl shadow-2xl p-10 text-center">
       <div id="earned-count" class="text-7xl font-bold text-green-600 mb-2">0</div>
@@ -38,11 +36,7 @@
       </div>
       <p id="level-progress-text" class="text-sm text-gray-400 mt-2"></p>
 
-      <div class="mt-8 bg-lime-50 border border-lime-200 rounded-2xl p-5 inline-block">
-        <p class="text-sm text-gray-500">יתרה פנויה לחנות (יורדת בקנייה, לא משפיעה על הרמה)</p>
-        <p id="balance-count" class="text-4xl font-black text-lime-700">0</p>
-        <a href="shop.html" class="inline-block mt-3 bg-lime-600 hover:bg-lime-700 text-white px-6 py-3 rounded-xl font-bold">🛒 לחנות העלים</a>
-      </div>
+      <a href="journey.html" class="inline-block mt-6 font-bold text-green-700 underline">פירוט העלים לפי שיעור ←</a>
     </div>
 
     <!-- GROUP LEADERBOARD -->
@@ -67,19 +61,11 @@
       for(let i=1;i<=17;i++){ total+=parseInt(localStorage.getItem('ls'+i)||'0'); }
       return total;
     }
-    // leaves_balance = leaves_earned - leaves_spent (יורד בקנייה בחנות, לא משפיע על הרמה)
-    function getLeavesBalance(){
-      const spent=parseInt(localStorage.getItem('leaves_spent')||'0');
-      return Math.max(0, getLeavesEarned()-spent);
-    }
-
     const LEVELS=[[0,'🌱 זרע'],[150,'🌿 שתיל'],[400,'🌳 צמח צעיר'],[700,'🌻 פורח'],[1050,'🏆 חקלאי העתיד']];
 
     function renderLeaves(){
       const earned=getLeavesEarned();
-      const balance=getLeavesBalance();
       document.getElementById('earned-count').textContent=earned;
-      document.getElementById('balance-count').textContent=balance;
 
       const idx=LEVELS.map(l=>l[0]).filter(t=>earned>=t).length-1;
       const current=LEVELS[idx];

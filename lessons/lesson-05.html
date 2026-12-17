@@ -66,8 +66,6 @@
     .mission-card.done{border-color:#16a34a;background:#f0fdf4;opacity:.65;}
     .yt-wrap{position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:16px;}
     .yt-wrap iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;}
-    .photo-card{transition:transform .2s;}
-    .photo-card:hover{transform:translateY(-3px);}
     textarea:focus,input[type=number]:focus,select:focus{outline:2px solid #84cc16;}
   </style>
 </head>
@@ -86,7 +84,6 @@
     <div class="flex gap-4 text-sm">
       <a href="../index.html" class="hover:text-lime-300">🏠</a>
       <a href="../index.html#lessons-section" class="hover:text-lime-300">🌱 שיעורים</a>
-      <a href="../wall.html" class="hover:text-lime-300">🛠 קיר</a>
       <a href="../leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -615,7 +612,7 @@
       </div>
       <div class="mission-card bg-white/10 rounded-xl p-4 flex items-center gap-3" id="m6">
         <div class="text-2xl">📸</div>
-        <div class="flex-1"><p class="font-bold">ו. צלם תמונה של השתיל</p><p class="text-green-300 text-xs">תעלה לקיר אחרי שתחזור</p></div>
+        <div class="flex-1"><p class="font-bold">ו. צלמו את השתיל</p><p class="text-green-300 text-xs">שמרו את התמונה להשוואה עם הצילום הבא</p></div>
         <input type="checkbox" class="w-7 h-7 accent-lime-400" onchange="mc(6)">
       </div>
     </div>
@@ -632,8 +629,8 @@
 <!-- ══ STEP 7: DATA + SOCIAL + SUMMARY ══ -->
 <div class="step-panel" id="step-7">
   <div class="bg-white rounded-3xl shadow-lg p-8 mb-5">
-    <h2 class="text-3xl font-black text-green-900 mb-6">📊 נתונים + קיר הכיתה</h2>
-    <div class="grid md:grid-cols-2 gap-6 mb-8">
+    <h2 class="text-3xl font-black text-green-900 mb-6">📊 מדידות ותצפיות בשתיל</h2>
+    <div class="mb-8">
       <div class="space-y-4">
         <div><label class="block font-bold text-gray-600 mb-1 text-sm">📏 גובה (ס"מ)</label><input type="number" id="dh" class="w-full border-2 border-gray-200 rounded-xl p-4 text-xl" placeholder="12"></div>
         <div><label class="block font-bold text-gray-600 mb-1 text-sm">🌿 מספר עלים</label><input type="number" id="dn" class="w-full border-2 border-gray-200 rounded-xl p-4 text-xl" placeholder="8"></div>
@@ -649,11 +646,6 @@
         <div><label class="block font-bold text-gray-600 mb-1 text-sm">💬 תצפית</label><textarea id="do" rows="2" class="w-full border-2 border-gray-200 rounded-xl p-4 resize-none" placeholder="מה שמת לב..."></textarea></div>
         <button onclick="submitData()" class="w-full bg-green-700 hover:bg-green-600 text-white py-4 rounded-2xl font-bold text-lg">🌿 שלח נתונים!</button>
         <div id="dfb" class="hidden p-4 rounded-xl text-sm"></div>
-      </div>
-      <div>
-        <h3 class="font-bold text-gray-700 text-lg mb-3">🛠 קיר הכיתה</h3>
-        <div id="feed" class="space-y-3 max-h-72 overflow-y-auto mb-3"></div>
-        <a href="../wall.html" class="block text-center border-2 border-green-600 text-green-700 py-3 rounded-2xl font-bold text-sm hover:bg-green-50">לקיר המלא →</a>
       </div>
     </div>
     <div class="bg-gray-50 rounded-2xl p-5 mb-6"><h3 class="font-bold mb-3">🏆 לידרבורד</h3><div id="lb"></div></div>
@@ -686,7 +678,6 @@
       <p class="font-bold text-yellow-900">✍️ Teaser: אם הצמח לא מרגיש טוב – <b>איך תדע לפני שרואים בעיניים?</b></p>
     </div>
     <div class="flex gap-4 justify-center">
-      <a href="../wall.html" class="bg-green-700 text-white px-8 py-4 rounded-2xl font-bold">📸 קיר</a>
       <a href="../index.html#lessons-section" class="border-2 border-green-700 text-green-700 px-8 py-4 rounded-2xl font-bold">שיעורים</a>
     </div>
   </div>
@@ -883,14 +874,7 @@ function submitData(){
   else if(c==='spots')msg+='<p class="text-orange-500">🔍 כתמים – הראה למורה.</p>';
   else msg+='<p class="text-green-600">הצמח נראה בריא! 🌱</p>';
   const fb=document.getElementById('dfb');fb.classList.remove('hidden');fb.className='p-4 rounded-xl bg-lime-50 border border-lime-300 text-sm';fb.innerHTML=msg;
-  renderFeed();renderLB();
-}
-function renderFeed(){
-  const data=JSON.parse(localStorage.getItem('cls5')||'[]');
-  const feed=document.getElementById('feed');
-  if(!data.length){feed.innerHTML='<p class="text-gray-400 text-center py-4 text-sm">עדיין אין נתונים</p>';return;}
-  const map={green:'🟢',light:'🟡',yellow:'🔴',spots:'🟠'};
-  feed.innerHTML=data.slice(-5).reverse().map(r=>`<div class="photo-card bg-gray-50 rounded-xl p-3 border"><p class="font-bold text-sm">${r.name} ${map[r.color]||''}</p><p class="text-xs text-gray-500">${r.height}ס"מ · ${r.leaves} עלים</p>${r.obs?`<p class="text-xs italic text-gray-400">"${r.obs}"</p>`:''}</div>`).join('');
+  renderLB();
 }
 function renderLB(){
   const s=JSON.parse(localStorage.getItem('alv5')||'{}');
@@ -903,7 +887,7 @@ function renderLB(){
 // ═══ INIT ═══
 document.getElementById('lc').textContent=lv;
 document.getElementById('fl').textContent='🌿 '+lv;
-buildDots();renderFeed();renderLB();
+buildDots();renderLB();
 updatePH(70,true);updateEC(16,true);
 setTimeout(()=>showMascot(1),1200);
 GC._initPlantTwin();

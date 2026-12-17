@@ -630,8 +630,8 @@
 <!-- ══ STEP 8: DATA + SUMMARY ══ -->
 <div class="step-panel" id="step-8">
   <div class="bg-white rounded-3xl shadow-lg p-8 mb-5">
-    <h2 class="text-3xl font-black text-gray-900 mb-6">📊 נתונים + קיר הכיתה</h2>
-    <div class="grid md:grid-cols-2 gap-6 mb-6">
+    <h2 class="text-3xl font-black text-gray-900 mb-6">📊 מדידות ובדיקת הנורה</h2>
+    <div class="mb-6">
       <div class="space-y-4">
         <div><label class="block font-bold text-gray-600 mb-1 text-sm">⚗️ pH שנמדד</label><input type="number" id="d-ph" step="0.1" class="w-full border-2 border-gray-200 rounded-xl p-4 text-xl" placeholder="6.1"></div>
         <div><label class="block font-bold text-gray-600 mb-1 text-sm">⚡ EC שנמדד</label><input type="number" id="d-ec" step="0.1" class="w-full border-2 border-gray-200 rounded-xl p-4 text-xl" placeholder="1.7"></div>
@@ -646,11 +646,6 @@
         <div><label class="block font-bold text-gray-600 mb-1 text-sm">💬 הערה</label><textarea id="d-obs" rows="2" class="w-full border-2 border-gray-200 rounded-xl p-4 resize-none"></textarea></div>
         <button onclick="submitData()" class="w-full bg-green-700 hover:bg-green-600 text-white py-4 rounded-2xl font-bold text-lg">🌿 שלח נתונים!</button>
         <div id="dfb" class="hidden p-4 rounded-xl text-sm"></div>
-      </div>
-      <div>
-        <h3 class="font-bold text-gray-700 text-lg mb-3">🛠 קיר הכיתה</h3>
-        <div id="feed" class="space-y-3 max-h-72 overflow-y-auto mb-3"></div>
-        <a href="../wall.html" class="block text-center border-2 border-green-600 text-green-700 py-3 rounded-2xl font-bold text-sm">לקיר המלא →</a>
       </div>
     </div>
     <div class="bg-gray-50 rounded-2xl p-5 mb-6"><h3 class="font-bold mb-3">🏆 לידרבורד</h3><div id="lb"></div></div>
@@ -683,7 +678,6 @@
       <p class="font-bold text-yellow-900">✍️ Teaser: <b>אם pH וגם EC יוצאים מהטווח בו-זמנית – מה הארדואינו צריך לעשות קודם?</b></p>
     </div>
     <div class="flex gap-4 justify-center">
-      <a href="../wall.html" class="bg-green-700 text-white px-8 py-4 rounded-2xl font-bold">📸 קיר</a>
       <a href="../index.html#lessons-section" class="border-2 border-green-700 text-green-700 px-8 py-4 rounded-2xl font-bold">שיעורים</a>
     </div>
   </div>
@@ -929,14 +923,7 @@ function submitData(){
   else msg+='<p class="text-green-600">pH תקין 🌱</p>';
   const fb=document.getElementById('dfb');fb.classList.remove('hidden');
   fb.className='p-4 rounded-xl bg-lime-50 border border-lime-200 text-sm';fb.innerHTML=msg;
-  renderFeed();renderLB();
-}
-function renderFeed(){
-  const data=JSON.parse(localStorage.getItem('cls7')||'[]');
-  const feed=document.getElementById('feed');
-  const icons={green:'💚',red:'🔴',both:'💡💚'};
-  if(!data.length){feed.innerHTML='<p class="text-gray-400 text-center py-4 text-sm">עדיין אין נתונים</p>';return;}
-  feed.innerHTML=data.slice(-5).reverse().map(r=>`<div class="bg-gray-50 rounded-xl p-3 border"><p class="font-bold text-sm">${r.name} ${icons[r.led]||''}</p><p class="text-xs text-gray-500">pH:${r.ph} · EC:${r.ec}</p>${r.obs?'<p class="text-xs text-gray-400 italic">"'+r.obs+'"</p>':''}</div>`).join('');
+  renderLB();
 }
 function renderLB(){
   const s=JSON.parse(localStorage.getItem('alv7')||'{}');
@@ -949,7 +936,7 @@ function renderLB(){
 // init
 document.getElementById('lc').textContent=lv;
 document.getElementById('fl').textContent='🌿 '+lv;
-buildDots();renderFeed();renderLB();updateLED();
+buildDots();renderLB();updateLED();
 GC._initPlantTwin();
 GC._initSoundBtn();
 setTimeout(() => { if (typeof GC._initA11y === 'function') GC._initA11y(); }, 200);
