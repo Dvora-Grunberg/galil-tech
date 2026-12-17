@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
+# ניקוד רק במילים שב־nikud_words (חדשות ולועזיות), לא בכל השקף.
 # מקור: teachers/teacher-07.html (מערך מאושר, גרסה 2.0). 13 שקפים ← 10:
 # יצאו "אם יש זמן" 4 (PWM) ו־7 (חיבור חיישן / I2C); 12+13 אוחדו לשקף סגירה.
 # מיפוי למערך: 1→1 · 2→2 · 3→3 · 5→4 · 6→5 · 8→6 · 9→7 · 10→8 · 11→9 · 12+13→10
 DECK = dict(
     id='lesson-07-mid', track='mid', lesson='7', title='שיעור 7 – איך הבקר חושב',
+    nikud_words=['בקר', 'חיישן', 'אנלוגי', 'דיגיטלי'],
     slides=[
         dict(layout='cover', img='robot-vacuum', title='איך הבקר חושב?',
              sub='מה הרובוט מרגיש? מחליט? עושה?', tag='שיעור 7 · חטיבה · אקדמיית הרובוטים',
@@ -22,11 +24,11 @@ DECK = dict(
              code='if moisture < SAF:\n    led.red()\nelse:\n    led.green()',
              lines=['אם הלחות מתחת לסף: אדום.', 'אחרת: ירוק.', 'if = אם · else = אחרת'],
              notes='קוראים את הקוד בעברית, שורה אחרי שורה. read_percent נמוך = יבש, לכן "קטן מ־SAF".'),
-        dict(layout='flow', title='לולאה: שוב ושוב ושוב',
+        dict(layout='cycle', title='לולאה: שוב ושוב ושוב', center='while True',
              steps=[dict(icon='👀', head='קורא'), dict(icon='⚖️', head='משווה'),
                     dict(icon='🚨', head='פועל'), dict(icon='⏳', head='מחכה', text='שנייה')],
-             foot='while True: כל עוד יש חשמל, הבקר לא עוצר.',
-             notes='"כל עוד יש חשמל" – אין סוף ללולאה. בלומדה: סידור הלולאה.'),
+             foot='כל עוד יש חשמל, הבקר לא עוצר.',
+             notes='לולאה = מעגל. "כל עוד יש חשמל" – אין סוף ללולאה. בלומדה: סידור הלולאה.'),
         dict(layout='flow', title='מה קורה בתוך הבקר?', appear=True,
              steps=[dict(icon='1', head='קורא', text='החיישן: 52,000'),
                     dict(icon='2', head='מתרגם', text='25% לחות'),

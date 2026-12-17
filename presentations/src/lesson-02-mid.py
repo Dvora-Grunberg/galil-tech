@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
-# מקור: teachers/teacher-02.html (מערך מאושר, מסלול חטיבה). כתוב בלי ניקוד – slidekit מנקד בבנייה.
+# ניקוד רק במילים שב־nikud_words (חדשות ולועזיות), לא בכל השקף.
+# מקור: teachers/teacher-02.html (מערך מאושר, מסלול חטיבה). כתוב בלי ניקוד ובכתיב מלא.
 DECK = dict(
     id='lesson-02-mid', track='mid', lesson='2', title="שיעור 2 – מהי חקלאות? מפרמה־קולצ'ר לחקלאות המחר",
+    nikud_words=['פרמה', "קולצ'ר", 'אוטומציה'],
     slides=[
         dict(layout='cover', img='terraces', title='מהי חקלאות?',
              sub="מפרמה־קולצ'ר ועד חקלאות המחר",

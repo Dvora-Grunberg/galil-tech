@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
-# מקור: elementary/teachers/teacher-01.html (מערך מאושר). כתוב בלי ניקוד – slidekit מנקד בבנייה.
+# ניקוד רק במילים שב־nikud_words (חדשות ולועזיות), לא בכל השקף.
+# מקור: elementary/teachers/teacher-01.html (מערך מאושר). כתוב בלי ניקוד ובכתיב מלא.
 DECK = dict(
     id='lesson-01-el', track='el', lesson='1', title='שיעור 1 – האתגר הגדול: לגדל אוכל לכולם',
+    nikud_words=['מיליארד'],
     slides=[
         dict(layout='cover', img='earth', title='האתגר הגדול',
              sub='איך מגדלים אוכל לכל האנשים בעולם?',

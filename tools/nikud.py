@@ -58,7 +58,46 @@ def _apply_overrides(s):
     def fix(m):
         w = m.group(0)
         return _over.get(plain(w), w)
-    return re.sub(r'[\u05D0-\u05EA\u0591-\u05C7]+', fix, s)
+    return re.sub(r'[\u05D0-\u05EA\u0591-\u05BD\u05BF-\u05C7]+', fix, s)  # maqaf splits words
+
+
+PREFIXES = 'והבכלמש'
+HEBWORD = re.compile("[\u05D0-\u05EA][\u05D0-\u05EA\u0591-\u05BD\u05BF-\u05C7'\u05F3\"\u05F4]*")  # maqaf splits words
+
+
+def _listed(word, words):
+    """Is this plain word (maybe with up to 3 prefix letters, ו ה ב כ ל מ ש) one of the listed words?"""
+    w = word.replace('׳', "'")
+    for k in range(4):
+        if w[k:] in words:
+            return True
+        if k < len(w) and w[k] not in PREFIXES:
+            return False
+    return False
+
+
+def nikud_some(text, words):
+    """Keep the line exactly as written (full spelling, no nikud) and point only the listed words.
+
+    The pointed form comes from the whole line, so the reading follows the context. Nikud text drops
+    letters (ktiv chaser: חיישן -> חִישָׁן), so unlisted words always stay as the author wrote them.
+    """
+    words = {plain(w).replace('׳', "'") for w in (words or [])}
+    if not words or not HEB.search(text):
+        return text
+    src = list(HEBWORD.finditer(text))
+    if not any(_listed(plain(m.group(0)), words) for m in src):
+        return text
+    out = HEBWORD.findall(nikud(text))
+    if len(out) != len(src):  # alignment failed: point each listed word on its own
+        out = [nikud(m.group(0)) for m in src]
+    res, last = [], 0
+    for m, n in zip(src, out):
+        res.append(text[last:m.start()])
+        res.append(n if _listed(plain(m.group(0)), words) else m.group(0))
+        last = m.end()
+    res.append(text[last:])
+    return ''.join(res)
 
 
 def nikud(text):

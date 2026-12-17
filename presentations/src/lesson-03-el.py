@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
-# מקור: elementary/teachers/teacher-03.html (מערך מאושר). כתוב בלי ניקוד – slidekit מנקד בבנייה.
+# ניקוד רק במילים שב־nikud_words (חדשות ולועזיות), לא בכל השקף.
+# מקור: elementary/teachers/teacher-03.html (מערך מאושר). כתוב בלי ניקוד ובכתיב מלא.
 DECK = dict(
     id='lesson-03-el', track='el', lesson='3', title='שיעור 3 – מה הצמח שלי צריך?',
+    nikud_words=['פוטוסינתזה', 'גבעול'],
     slides=[
         dict(layout='cover', img='seedling', title='מה הצמח שלי צריך?',
              sub='היום כל אחד מקבל שתיל משלו.',
@@ -17,11 +19,11 @@ DECK = dict(
         dict(layout='photo', img='leaf-sun', title='צמח לא אוכל כמונו',
              lines=['הוא מכין לעצמו אוכל.', 'בתוך העלים.', 'מאור, ממים ומאוויר.'], appear='each',
              notes='מדרגת כניסה: קודם הרעיון, ורק אחר כך השם המדעי (בשקף הבא).'),
-        dict(layout='flow', title='המטבח הירוק של העלה',
-             steps=[dict(icon='☀️', head='אור'), dict(icon='💧', head='מים'), dict(icon='🌬️', head='אוויר'),
-                    dict(icon='🍃', head='עלה'), dict(icon='🍬', head='סוכר', text='אוכל לצמח')],
+        dict(layout='formula', title='המטבח הירוק של העלה',
+             terms=[dict(icon='☀️', head='אור'), dict(icon='💧', head='מים'), dict(icon='🌬️', head='אוויר')],
+             over='בעלה', result=[dict(icon='🍬', head='סוכר', text='אוכל לצמח')],
              foot='לזה קוראים: פוטוסינתזה', appear=True,
-             notes='השם "פוטוסינתזה" נחשף בהקלקה האחרונה. בכיתות ג׳–ד׳ – רק כתוספת סקרנות, בלי לבחון.'),
+             notes='נוסחה, לא תהליך: אור ועוד מים ועוד אוויר – בתוך העלה – נותנים סוכר. התוצאה והשם "פוטוסינתזה" נחשפים בהקלקות. בכיתות ג׳–ד׳ – השם רק כתוספת סקרנות, בלי לבחון.'),
         dict(layout='versus', title='מה דומה? מה שונה?', appear=True, vs=False,
              right=dict(head='אני', lines=['אוכל אוכל', 'שותה מים', 'נושם אוויר']),
              left=dict(head='הצמח', lines=['מכין אוכל בעצמו', 'שותה מים', 'צריך אור ואוויר'], color='2E8B57'),

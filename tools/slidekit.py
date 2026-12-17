@@ -15,7 +15,10 @@ from pptx.oxml.ns import qn
 from lxml import etree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from nikud import nikud  # noqa: E402
+from nikud import nikud_some  # noqa: E402
+
+# words that get nikud in the current deck (DECK['nikud_words']): only new and foreign words, never the whole slide
+NIKUD_WORDS = set()
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG_DIR = os.path.join(ROOT, 'presentations', 'assets', 'img')
@@ -97,7 +100,7 @@ def text(slide, x, y, w, h, lines, size, color, bold=False, align='r', anchor='t
         p.line_spacing = spacing
         if i:
             p.space_before = Pt(opt.get('gap', gap))
-        s = nikud(ln) if (nik and opt.get('nik', True)) else ln
+        s = nikud_some(ln, NIKUD_WORDS) if (nik and opt.get('nik', True)) else ln
         for chunk, latin in _runs_for(s):
             r = p.add_run()
             r.text = chunk
@@ -551,6 +554,188 @@ def L_close(prs, T, d, deck):
     return s
 
 
+def L_cycle(prs, T, d, deck):
+    """A cycle drawn as a ring (מעגל החנקן, חוג סגור, לולאה). Starts at the top and turns counterclockwise,
+    so the first step after the top is on the left, like reading Hebrew."""
+    import math
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    steps = d['steps']
+    n = len(steps)
+    foot = d.get('foot')
+    cx, cy = W / 2, (290 if foot else 310)
+    rx, ry = 285, (112 if foot else 140)
+    ring = s.shapes.add_shape(MSO_SHAPE.OVAL, Pt(cx - rx), Pt(cy - ry), Pt(2 * rx), Pt(2 * ry))
+    ring.fill.background()
+    ring.line.color.rgb = rgb(T['accent2'])
+    ring.line.width = Pt(5)
+    _no_shadow(ring)
+    if d.get('center'):
+        text(s, cx - 150, cy - 40, 300, 80, d['center'], T['body'], T['accent'], bold=True, align='c', anchor='m')
+    groups = []
+    cw, chh = 190, (92 if foot else 100)
+    for i, st in enumerate(steps):
+        th = math.radians(90 + i * 360 / n)
+        x, y = cx + rx * math.cos(th), cy - ry * math.sin(th)
+        g = []
+        # arrowhead on the ring, halfway to the next step, pointing the way the cycle turns
+        tm = math.radians(90 + (i + 0.5) * 360 / n)
+        ax, ay = cx + rx * math.cos(tm), cy - ry * math.sin(tm)
+        dx, dy = -rx * math.sin(tm), -ry * math.cos(tm)
+        tri = s.shapes.add_shape(MSO_SHAPE.ISOSCELES_TRIANGLE, Pt(ax - 15), Pt(ay - 15), Pt(30), Pt(30))
+        tri.fill.solid()
+        tri.fill.fore_color.rgb = rgb(T['accent2'])
+        tri.line.fill.background()
+        tri.rotation = math.degrees(math.atan2(dx, -dy))
+        _no_shadow(tri)
+        g.append(rect(s, x - cw / 2, y - chh / 2, cw, chh, WHITE, line=T['accent'] if st.get('hl') else T['soft'],
+                      radius=0.18))
+        g.append(text(s, x + cw / 2 - 62, y - chh / 2 + 6, 56, chh - 12, st.get('icon', str(i + 1)), 34, T['ink'],
+                      align='c', anchor='m', nik=False, name='icon'))
+        lines = [(st['head'], {'size': T['body'] - 2, 'bold': True, 'color': T['accent']})]
+        if st.get('text'):
+            lines.append((st['text'], {'size': T['small'] - 2, 'gap': 0}))
+        g.append(text(s, x - cw / 2 + 6, y - chh / 2 + 4, cw - 70, chh - 8, lines, T['small'], T['ink'], anchor='m'))
+        groups.append(g + [tri])
+    if foot:
+        foot_line(s, T, foot)
+    if d.get('appear'):
+        # the first step is there from the start; each click adds the arrow into a step and the step
+        rest = [[groups[i - 1][-1]] + groups[i][:-1] for i in range(1, n)] + [[groups[-1][-1]]]
+        appear_on_click(s, rest)
+    return s
+
+
+def L_formula(prs, T, d, deck):
+    """A formula as an addition (פוטוסינתזה): term + term + term, then a sign, then the result.
+    Not a process: no arrows between the terms. Reads right to left."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    terms, result = d['terms'], d['result']
+    sign = d.get('sign', 'arrow')
+    n = len(terms) + len(result)
+    opw, sgw = 46, 120
+    cw = (W - 96 - (n - 2) * opw - sgw) / n
+    x = W - 48
+    top = 175
+    groups, cur = [], []
+
+    def term(t, x):
+        g = []
+        dd = min(cw - 10, 116)
+        g.append(circle(s, x - cw / 2 - dd / 2, top, dd, t.get('fill', T['soft'])))
+        g.append(text(s, x - cw / 2 - dd / 2, top + 2, dd, dd, t.get('icon', ''), 46, T['ink'], align='c', anchor='m',
+                      nik=False, name='icon'))
+        g.append(text(s, x - cw - 10, top + dd + 8, cw + 20, 50, t['head'], T['body'], T['accent'], bold=True,
+                      align='c', anchor='t'))
+        if t.get('text'):
+            g.append(text(s, x - cw - 10, top + dd + 56, cw + 20, 70, t['text'], T['small'], T['ink'], align='c'))
+        return g
+
+    def op(sym, x, w):
+        return text(s, x - w, top + 20, w, 76, sym, 54, T['accent2'], bold=True, align='c', anchor='m', nik=False,
+                    name='icon')
+
+    for i, t in enumerate(terms):
+        cur += term(t, x)
+        x -= cw
+        if i < len(terms) - 1:
+            cur.append(op('+', x, opw))
+            x -= opw
+    groups.append(cur)
+    cur = []
+    if sign == '=':
+        cur.append(op('=', x, sgw))
+    else:  # chemistry arrow, pointing left (the way Hebrew reads)
+        cur.append(arrow_left(s, x - sgw + 12, top + 40, sgw - 24, 36, T['accent2']))
+        if d.get('over'):
+            cur.append(text(s, x - sgw - 10, top - 4, sgw + 20, 40, d['over'], T['small'], T['ink'], bold=True,
+                            align='c', anchor='b'))
+    x -= sgw
+    for i, t in enumerate(result):
+        cur += term(t, x)
+        x -= cw
+        if i < len(result) - 1:
+            cur.append(op('+', x, opw))
+            x -= opw
+    groups.append(cur)
+    if d.get('foot'):
+        groups.append([foot_line(s, T, d['foot'])])
+    if d.get('appear'):
+        appear_on_click(s, groups[1:])
+    return s
+
+
+def L_chart(prs, T, d, deck):
+    """A real (editable) PowerPoint chart, always the math way round, even in a Hebrew deck:
+    y axis on the left, x values growing from left to right, Hebrew axis titles left of y and under x."""
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_TICK_LABEL_POSITION
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, T['bg'])
+    title_bar(s, T, d['title'])
+    cd = CategoryChartData()
+    cd.categories = d['x']
+    for name, vals in d['series']:
+        cd.add_series(name, vals)
+    kind = {'line': XL_CHART_TYPE.LINE_MARKERS, 'bar': XL_CHART_TYPE.COLUMN_CLUSTERED}[d.get('kind', 'line')]
+    bottom = 455 if d.get('foot') else 515
+    gf = s.shapes.add_chart(kind, Pt(70), Pt(112), Pt(W - 140), Pt(bottom - 112), cd)
+    gf.name = 'chart'
+    ch = gf.chart
+    ch.font.size = Pt(T['small'] - 4)
+    ch.font.name = FONT
+    ch.has_legend = False  # a Hebrew legend jumbles in PowerPoint; each line is named at its end instead
+    cat, val = ch.category_axis, ch.value_axis
+    cat.reverse_order = False                  # x grows left to right
+    cat.tick_label_position = XL_TICK_LABEL_POSITION.LOW
+    val.major_gridlines.format.line.color.rgb = rgb('D9DEE6')
+    if d.get('ymax') is not None:
+        val.maximum_scale = d['ymax']
+    val.minimum_scale = d.get('ymin', 0)
+    for ax, title in ((cat, d['x_title']), (val, d['y_title'])):
+        ax.has_title = True
+        tf = ax.axis_title.text_frame
+        tf.text = title
+        for p in tf.paragraphs:
+            p._p.get_or_add_pPr().set('rtl', '1')
+            for chunk_run in p.runs:
+                _style(chunk_run, T['small'] - 2, T['ink'], True, False)
+    # y axis on the left edge, crossing x at its start (also when Office runs in a right-to-left language)
+    valAx = ch._chartSpace.find('.//' + qn('c:valAx'))
+    valAx.find(qn('c:axPos')).set('val', 'l')
+    catAx = ch._chartSpace.find('.//' + qn('c:catAx'))
+    catAx.find(qn('c:axPos')).set('val', 'b')
+    plot = ch.plots[0]
+    for k, ser in enumerate(plot.series):
+        col = [T['accent'], T['accent2'], 'C0504D'][k % 3]
+        if kind == XL_CHART_TYPE.LINE_MARKERS:
+            ser.format.line.color.rgb = rgb(col)
+            ser.format.line.width = Pt(3.5)
+            ser.smooth = False
+            ser.marker.format.fill.solid()
+            ser.marker.format.fill.fore_color.rgb = rgb(col)
+            ser.marker.format.line.color.rgb = rgb(col)
+            if len(plot.series) > 1:  # name the line next to its last point
+                from pptx.enum.chart import XL_LABEL_POSITION
+                dl = ser.points[len(d['x']) - 1].data_label
+                dl.position = XL_LABEL_POSITION.ABOVE
+                dl.has_text_frame = True
+                dl.text_frame.text = d['series'][k][0]
+                for p in dl.text_frame.paragraphs:
+                    p._p.get_or_add_pPr().set('rtl', '1')
+                    for r in p.runs:
+                        _style(r, T['small'] - 4, col, True, False)
+        else:
+            ser.format.fill.solid()
+            ser.format.fill.fore_color.rgb = rgb(col)
+    if d.get('foot'):
+        foot_line(s, T, d['foot'])
+    return s
+
+
 LAYOUTS = {k[2:]: v for k, v in globals().items() if k.startswith('L_')}
 
 
@@ -561,6 +746,8 @@ def build(spec_path, out=None):
     spec.loader.exec_module(mod)
     deck = mod.DECK
     T = THEMES[deck['track']]
+    NIKUD_WORDS.clear()
+    NIKUD_WORDS.update(deck.get('nikud_words', []))
     prs = Presentation()
     prs.slide_width, prs.slide_height = Pt(W), Pt(H)
     for i, d in enumerate(deck['slides'], 1):
@@ -571,6 +758,8 @@ def build(spec_path, out=None):
         notes(s, d.get('notes'))
     prs.core_properties.title = deck.get('title', '')
     prs.core_properties.language = 'he-IL'
+    # check_deck reads the list back from here (R3: listed words pointed, all other words plain)
+    prs.core_properties.keywords = 'nikud: ' + ', '.join(deck.get('nikud_words', []))
     # drafts until the teacher approves; then copy to presentations/ (the live site links there)
     out = out or os.path.join(ROOT, 'presentations', 'drafts', deck['id'] + '.pptx')
     prs.save(out)

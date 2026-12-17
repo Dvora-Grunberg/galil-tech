@@ -7,7 +7,8 @@ Exit code 0 = all rules pass. Prints one line per problem.
 Rules (counted, not estimated):
   R1  at most 10 slides
   R2  at most 30 words of visible text per slide (credits and code boxes are not counted)
-  R3  every Hebrew word on a slide has nikud (code and credits excepted)
+  R3  nikud only where it helps: every word in the deck's nikud list (new and foreign words) is pointed,
+      and no other word is (Ben, 17.12: "לא צריך ניקוד בכל המצגת, רק במילים חדשות ולועזיות")
   R4  every paragraph with Hebrew is rtl="1" and its Hebrew runs are lang he-IL
   R5  every picture has a credit on the slide and an entry in credits.json
   R6  code: at most 10 lines per slide
@@ -15,6 +16,7 @@ Rules (counted, not estimated):
   R8  punctuation: no ASCII hyphen glued to a Hebrew letter (use maqaf ־ or an en dash –),
       no number range with a dash (PowerPoint shows 5.5–6.5 as 6.5–5.5 in RTL; write "5.5 עד 6.5"),
       no space before . , ? ! :, no double spaces, no "--"
+  R9  charts the math way round: y axis on the left, x grows left to right, both axes titled
 """
 import json, os, re, sys
 from pptx import Presentation
@@ -22,7 +24,7 @@ from pptx.oxml.ns import qn
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CREDITS = json.load(open(os.path.join(ROOT, 'presentations', 'assets', 'img', 'credits.json'), encoding='utf-8'))
-HEBW = re.compile(r'[א-ת][א-ת֑-ׇ׳״"\']*')
+HEBW = re.compile(r'[א-ת][א-ת֑-ֽֿ-ׇ׳״"\']*')  # maqaf splits words
 MARK = re.compile(r'[ְ-ׇּׁׂ]')
 WORD = re.compile(r'[\w֐-׿]')
 MAX_SLIDES, MAX_WORDS, MAX_CODE = 10, 30, 10
@@ -32,14 +34,51 @@ def words(s):
     return [t for t in s.split() if WORD.search(t)]
 
 
+PREFIX = 'והבכלמש'
+
+
+def listed(word, nik):
+    w = word.replace('׳', "'")
+    for k in range(4):
+        if w[k:] in nik:
+            return True
+        if k < len(w) and w[k] not in PREFIX:
+            return False
+    return False
+
+
+def check_chart(i, sh, probs):
+    cs = sh.chart._chartSpace
+    for tag, pos in (('c:valAx', 'l'), ('c:catAx', 'b')):
+        ax = cs.find('.//' + qn(tag))
+        if ax is None:
+            continue
+        if ax.find(qn('c:axPos')).get('val') != pos:
+            probs.append(f'slide {i}: R9 {tag} is not at {pos}')
+        if ax.find(qn('c:title')) is None:
+            probs.append(f'slide {i}: R9 {tag} has no title')
+    cat = cs.find('.//' + qn('c:catAx'))
+    o = cat.find('.//' + qn('c:orientation')) if cat is not None else None
+    if o is not None and o.get('val') != 'minMax':  # no element = minMax (the default)
+        probs.append(f'slide {i}: R9 x axis runs right to left')
+
+
 def check(path):
     prs = Presentation(path)
     probs = []
+    kw = prs.core_properties.keywords or ''
+    nik = {re.sub(r'[֑-ׇ]', '', w.strip()).replace('׳', "'")
+           for w in kw.split(':', 1)[1].split(',')} - {''} if kw.startswith('nikud:') else set()
+    # pointed text is written in ktiv chaser (חיישן -> חִישָׁן), so accept that spelling too
+    nik |= {w.replace('יי', 'י').replace('וו', 'ו') for w in nik}
     if len(prs.slides) > MAX_SLIDES:
         probs.append(f'R1 {len(prs.slides)} slides (max {MAX_SLIDES})')
     for i, s in enumerate(prs.slides, 1):
         n_words, pics, credits = 0, [], 0
         for sh in s.shapes:
+            if getattr(sh, 'has_chart', False) and sh.has_chart:
+                check_chart(i, sh, probs)
+                continue
             if sh.shape_type == 13:
                 pics.append(sh.name.replace('img:', ''))
                 continue
@@ -58,9 +97,13 @@ def check(path):
             t = sh.text_frame.text
             n_words += len(words(t))
             for w in HEBW.findall(t):
-                core = re.sub(r'[^א-ת]', '', w)
-                if len(core) >= 2 and not MARK.search(w):
-                    probs.append(f'slide {i}: R3 no nikud: {w}')
+                core = re.sub(r"[^א-ת']", '', w.replace('׳', "'"))
+                if len(core) < 2:
+                    continue
+                if MARK.search(w) and not listed(core, nik):
+                    probs.append(f'slide {i}: R3 nikud on a word that is not new or foreign: {w}')
+                elif not MARK.search(w) and listed(core, nik):
+                    probs.append(f'slide {i}: R3 new word without nikud: {w}')
             for p in sh.text_frame.paragraphs:
                 if re.search(r'[א-ת]', p.text):
                     if p._p.pPr is None or p._p.pPr.get('rtl') != '1':
