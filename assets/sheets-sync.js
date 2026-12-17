@@ -202,7 +202,7 @@
 
   // הידרציה שקטה בטעינת כל דף שטוען את הקובץ הזה: אם יש זהות וסנכרון פעיל, למשוך את
   // ההתקדמות האישית האמיתית (fire-and-forget - לא חוסם רינדור ראשוני של הדף).
-  if (window.GC_ID && GC_ID.getIdentity()) { GC_SYNC.pullMine(); }
+  if (window.GC_ID && GC_ID.getIdentity()) { GC_SYNC.initialPull = GC_SYNC.pullMine(); }
 
   // ── מורה+כיתה: הערות לשיעור + קצב התקדמות (בקשת המשתמש, אחרי שלב 10) ─────
   // notes_json הוא בלוק JSON אחד {"1":"הערה לשיעור 1", "5":"..."} - כמו passport1

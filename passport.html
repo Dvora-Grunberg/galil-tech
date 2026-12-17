@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>דרכון השתיל שלי | גדלים למחר</title>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:light;--green:#166534;--dark:#14532d;--ink:#18352a;--muted:#52665c;--border:#d8e5db;--paper:#fff;--bg:#f3f8f3}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,Arial,sans-serif;padding-bottom:76px}
+    [hidden]{display:none!important}button,input,select,textarea{font:inherit}a{color:inherit}button{cursor:pointer}button:disabled,fieldset:disabled button{cursor:not-allowed;opacity:.6}
+    :focus-visible{outline:3px solid #84cc16;outline-offset:3px}
+    nav{background:var(--dark);color:white;padding:14px 20px}nav .inner{max-width:1050px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    nav a{text-decoration:none;font-weight:800}nav .home-link{font-weight:600;color:#dcfce7}
+    main{max-width:1050px;margin:auto;padding:32px 20px 20px}
+    .heading{display:flex;justify-content:space-between;gap:18px;align-items:flex-end;margin:0 0 24px;flex-wrap:wrap}
+    h1,h2,h3,p{margin:0}h1{font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.2;font-weight:900;color:var(--dark);margin-bottom:7px}h2{font-size:1.25rem;font-weight:800;color:var(--dark);margin-bottom:14px}h3{font-size:1rem;font-weight:800}
+    .muted{color:var(--muted);font-size:.9rem}#account-name{font-weight:700}
+    .status{border:1px solid var(--border);background:white;border-radius:12px;padding:10px 13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.86rem;margin-bottom:19px}
+    .status[data-state=error]{background:#fff7ed;color:#9a3412;border-color:#fed7aa}.status[data-state=ok]{background:#ecfdf5;color:#166534;border-color:#bbf7d0}
+    .layout{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.15fr);gap:20px;align-items:start}
+    .card{background:white;border:1px solid var(--border);border-radius:20px;padding:23px;box-shadow:0 3px 12px #14532d0a;margin-bottom:20px;min-width:0}
+    fieldset{border:0;padding:0;margin:0;min-width:0}label{display:block;font-weight:650;font-size:.92rem;margin-bottom:5px}
+    input,select,textarea{display:block;width:100%;min-width:0;border:1.5px solid #cbd8ce;border-radius:10px;padding:10px 11px;color:var(--ink);background:white;line-height:1.4}
+    input:focus,select:focus,textarea:focus{border-color:#16a34a;outline:2px solid #dcfce7}textarea{resize:vertical;min-height:88px}
+    .field{margin-bottom:14px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.form-grid .field{margin-bottom:0}.mt{margin-top:16px}
+    .primary,.secondary{border-radius:10px;padding:11px 16px;font-weight:800;line-height:1.25;min-height:42px}.primary{background:var(--green);color:white;border:1px solid var(--green)}.primary:hover{background:#14532d}.secondary{background:#fff;color:var(--green);border:1px solid #b7d0bc}.secondary:hover{background:#f0fdf4}.wide{width:100%}.small{min-height:32px;padding:7px 12px;font-size:.85rem}
+    .actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.actions .primary{flex:1}
+    summary{font-weight:700;cursor:pointer;color:var(--green);padding:8px 0}details .form-grid{margin:10px 0}
+    #history-list{display:grid;gap:10px}.entry{border:1px solid #e0e9e2;background:#fbfdfb;border-radius:13px;padding:13px;overflow-wrap:anywhere}
+    .entry-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.entry-source{font-size:.8rem;color:var(--muted)}
+    .values{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.value{border-radius:8px;background:#e9f5e9;padding:4px 8px;font-size:.83rem;font-weight:600}
+    .observation{margin-top:9px;white-space:pre-wrap;font-size:.92rem}.note{border-top:1px solid var(--border);padding:12px 0}.note:first-child{border-top:0}.note-form textarea{margin:8px 0;min-height:70px}
+    .error{color:#b91c1c;font-size:.86rem;margin-top:8px;white-space:pre-wrap}
+    .empty{border:1px dashed #cbd8ce;text-align:center;padding:22px;border-radius:12px;color:var(--muted);font-size:.92rem}
+    .description{margin:-9px 0 18px}
+    @media(max-width:760px){main{padding:24px 13px}.layout{grid-template-columns:1fr;gap:0}.card{padding:18px}.heading{align-items:flex-start}}
+    @media(max-width:370px){.form-grid{grid-template-columns:1fr}}
+  </style>
+  <script defer src="data/roster.js"></script>
+  <script defer src="assets/identity.js"></script>
+  <script defer src="data/sheets-config.js"></script>
+  <script defer src="assets/sheets-sync.js"></script>
+  <script defer src="assets/passport.js"></script>
+</head>
+<body>
+  <nav><div class="inner"><a href="index.html">🌱 גדלים למחר</a><a class="home-link" href="index.html">חזרה לעמוד הבית</a></div></nav>
+  <main>
+    <div class="heading">
+      <div><h1>דרכון השתיל שלי</h1><p class="muted" id="account-name"></p></div>
+    </div>
+    <div id="guest" class="card" hidden><h2>הדרכון אישי</h2><p class="muted">כדי להציג ולשמור את נתוני השתיל, יש להיכנס לחשבון שלכם.</p><button type="button" class="primary mt" id="guest-login">כניסה לחשבון</button></div>
+    <div id="passport-app" hidden>
+      <div class="status" id="sync-status" role="status" aria-live="polite"><span id="sync-text">טוענים את הדרכון…</span><button type="button" id="retry-sync" class="secondary small" hidden>נסו שוב</button></div>
+      <div class="layout">
+        <div>
+          <section class="card" aria-labelledby="profile-title">
+            <h2 id="profile-title">🌱 פרטי השתיל</h2>
+            <form id="profile-form"><fieldset id="profile-fields" disabled>
+              <div class="field"><label for="plant-name">שם השתיל</label><input id="plant-name" maxlength="100" placeholder="איך קוראים לשתיל שלך?"></div>
+              <div class="field"><label for="plant-species">סוג הצמח</label><input id="plant-species" maxlength="100" placeholder="למשל: חסה או בזיליקום"></div>
+              <div class="field"><label for="plant-date">תאריך השתילה</label><input type="date" id="plant-date"></div>
+              <div class="field"><label for="plant-description">תיאור השתיל</label><textarea id="plant-description" maxlength="1500" placeholder="מה מיוחד בו?"></textarea></div>
+              <button type="submit" class="primary wide" data-save>שמירת פרטים</button>
+              <p id="profile-error" class="error" role="alert" hidden></p>
+            </fieldset></form>
+          </section>
+          <section class="card" aria-labelledby="notes-title">
+            <h2 id="notes-title">📔 עמודים קודמים בדרכון</h2>
+            <p class="muted description">תצפיות ורשומות שנכתבו בשיעורים.</p>
+            <div id="notes-list"></div>
+          </section>
+        </div>
+        <div>
+          <section class="card" aria-labelledby="measure-title">
+            <h2 id="measure-title">📏 הוספת מדידה או תצפית</h2>
+            <p class="muted description">מלאו רק את מה שבדקתם היום. אפשר גם לכתוב תצפית בלי למדוד.</p>
+            <form id="measurement-form"><fieldset id="measurement-fields" disabled>
+              <div class="field"><label for="measure-date">תאריך התצפית</label><input id="measure-date" type="date" required></div>
+              <div class="form-grid">
+                <div class="field"><label for="measure-height">גובה (ס"מ)</label><input id="measure-height" type="number" min="0" step="0.1" inputmode="decimal" placeholder="למשל 6.5"></div>
+                <div class="field"><label for="measure-leaves">מספר עלים</label><input id="measure-leaves" type="number" min="0" step="1" inputmode="numeric" placeholder="למשל 4"></div>
+              </div>
+              <div class="field mt"><label for="measure-color">איך השתיל נראה?</label><select id="measure-color"><option value="">לא נבדק</option><option value="green">ירוק ובריא</option><option value="light">ירוק בהיר</option><option value="yellow">עלים צהובים</option><option value="spots">כתמים</option><option value="wilted">נבול</option><option value="עוד לא צמח">עוד לא צמח</option><option value="צריך עזרה">צריך עזרה</option></select></div>
+              <div class="field"><label for="measure-obs">מה שמתם לב?</label><textarea id="measure-obs" maxlength="1500" placeholder="שינויים, עלים חדשים, בעיה או משהו מעניין…"></textarea></div>
+              <details id="advanced"><summary>מדידות נוספות (אם יש חיישנים)</summary>
+                <div class="form-grid">
+                  <div class="field"><label for="measure-ph">pH</label><input id="measure-ph" type="number" min="0" max="14" step="0.1" inputmode="decimal"></div>
+                  <div class="field"><label for="measure-ec">EC (mS/cm)</label><input id="measure-ec" type="number" min="0" step="0.01" inputmode="decimal"></div>
+                  <div class="field"><label for="measure-temp">טמפרטורה (°C)</label><input id="measure-temp" type="number" step="0.1" inputmode="decimal"></div>
+                  <div class="field"><label for="measure-hum">לחות אוויר (%)</label><input id="measure-hum" type="number" min="0" max="100" step="0.1" inputmode="decimal"></div>
+                  <div class="field"><label for="measure-light">עוצמת אור (לוקס)</label><input id="measure-light" type="number" min="0" step="any" inputmode="decimal"></div>
+                  <div class="field"><label for="measure-led">נורת החיווי</label><select id="measure-led"><option value="">לא נבדק</option><option value="green">ירוקה</option><option value="red">אדומה</option><option value="both">שתיהן</option></select></div>
+                </div>
+              </details>
+              <div class="actions mt"><button type="submit" class="primary" id="measure-save" data-save>הוספה לדרכון</button><button id="measure-cancel" type="button" class="secondary" hidden>ביטול עריכה</button></div>
+              <p id="measure-error" class="error" role="alert" hidden></p>
+            </fieldset></form>
+          </section>
+          <section class="card" aria-labelledby="history-title">
+            <h2 id="history-title">יומן מדידות ותצפיות</h2>
+            <div id="history-list"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

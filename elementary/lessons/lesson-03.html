@@ -592,6 +592,12 @@ function init() {
   });
   GC.initTouch('.drag-item', '.drop-zone', dropAny);
 
+  // ממלאים גם פרטים שנרשמו ישירות בדרכון. השמירה והשלמת הפעילות עדיין ידניות.
+  const p = GC.getPassport();
+  if (p) {
+    document.getElementById('plant-name').value = p.plantName ?? (p.lesson3 && p.lesson3.name) ?? '';
+    document.getElementById('plant-desc').value = (p.lesson3 && p.lesson3.desc) ?? p.plantDescription ?? '';
+  }
   GC.bindOpenAnswers();
 }
 

@@ -717,10 +717,8 @@ function init() {
   // Restore passport
   try {
     const p = JSON.parse(localStorage.getItem('passport1') || '{}');
-    if (p.lesson3) {
-      document.getElementById('plant-name').value = p.lesson3.name || '';
-      document.getElementById('plant-desc').value = p.lesson3.desc || '';
-    }
+    document.getElementById('plant-name').value = p.plantName ?? (p.lesson3 && p.lesson3.name) ?? '';
+    document.getElementById('plant-desc').value = (p.lesson3 && p.lesson3.desc) ?? p.plantDescription ?? '';
   } catch(e) {}
 
   mascotSay(mascotLines[1], '🌱');
