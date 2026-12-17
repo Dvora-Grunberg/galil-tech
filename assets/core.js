@@ -1101,13 +1101,12 @@ document.addEventListener('DOMContentLoaded', function studentHome() {
   const staff = links.querySelector('button');
   const next = document.getElementById('hero-next-cta');
   const leaves = document.getElementById('hero-lv');
-  const level = document.getElementById('hero-lvl');
   const note = document.getElementById('lessons-progress-note');
 
   // Move the existing button so the staff sign-in path remains unchanged.
   staff.type = 'button';
-  staff.className = 'student-only home-staff';
-  staff.textContent = 'כניסה לצוות ההוראה';
+  staff.classList.add('student-only','home-staff','font-bold','mt-4');
+  staff.textContent = '👨‍🏫 כניסה לצוות ההוראה';
   document.querySelector('footer').append(staff);
   staff.addEventListener('click', () => {
     if (!document.body.classList.contains('mode-teacher')) return;
@@ -1117,86 +1116,58 @@ document.addEventListener('DOMContentLoaded', function studentHome() {
     window.scrollTo(0,0);
   });
 
-  nav.classList.add('home-nav');
-  nav.classList.remove('shadow-2xl');
+  // Keep the original header and hero nodes, including their styles and emoji.
   nav.setAttribute('aria-label','ניווט ראשי');
   const brand = nav.querySelector('a[href="index.html"]');
   brand.classList.add('home-brand');
   brand.setAttribute('aria-label','גדלים למחר - עמוד הבית');
-  brand.querySelector('.float')?.classList.remove('float');
-  links.className = 'student-only home-links';
-  links.innerHTML = `
-    <a href="#lessons-section">שיעורים</a>
-    <a href="passport.html">דרכון השתיל שלי</a>
-    <a href="#sims-section">סימולטורים</a>`;
-  document.querySelectorAll('#tools-section a[href="shop.html"], #tools-section a[href="wall.html"]').forEach(a=>a.remove());
+  links.classList.add('home-links');
+  const leavesLink = links.querySelector('a[href="leaves.html"]');
+  const challenge = links.querySelector('a[href="cross-school.html"]');
+  const projects = links.querySelector('a[href="gallery.html"]');
+  document.querySelectorAll('a[href="shop.html"], a[href="wall.html"]').forEach(a=>a.remove());
   const gallery = document.querySelector('#tools-section a[href="gallery.html"] h3');
   if (gallery) gallery.textContent = 'גלריית הפרויקטים';
 
-  hero.classList.remove('min-h-screen');
-  hero.querySelector('.absolute')?.classList.add('teacher-only');
   intro.parentElement.classList.add('home-intro');
-  intro.classList.remove('fi');
-  // Only static markup is parsed. Reuse the original nodes for dynamic data.
-  intro.innerHTML = `
-      <h1>חקלאי <span>העתיד</span></h1>
-      <p>אנחנו מגדלים יזמים, מדענים וחקלאים מהגליל המערבי לעולם</p>
-      <div class="home-actions">
-        <span data-next></span>
-        <a href="passport.html">
-          <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
-            <path d="M20 21H6a2 2 0 0 1 0-4h14V3H6a2 2 0 0 0-2 2v14m15-2v4"/>
-            <path d="M12 14c1-4-1-6-4-6q0 4 4 4m0-2q0-4 5-4-1 4-5 4"/>
-          </svg>
-          עדכון דרכון השתיל שלי
-        </a>
-      </div>`;
-  next.className = '';
-  intro.querySelector('[data-next]').replaceWith(next);
+  const actions = next.parentElement;
+  actions.classList.add('home-actions');
+  actions.querySelector('a[href="#sims-section"]').remove();
+  actions.querySelector('a[href="passport.html"]').textContent = '📔 עדכון דרכון השתיל שלי';
 
+  // Make the original leaf counter clickable and place it below the two actions.
+  const counter = leaves.parentElement;
+  counter.classList.replace('mb-8','mt-8');
+  counter.classList.add('home-progress');
+  leavesLink.className = 'home-leaves block';
+  leavesLink.replaceChildren(...counter.children);
+  counter.append(leavesLink);
+  counter.insertAdjacentHTML('beforeend', `
+    <div class="mt-4 text-green-100 text-sm">
+      <label class="block" for="home-meter" id="home-count">ההתקדמות שלי</label>
+      <progress class="text-lime-400 mt-1" id="home-meter" value="0" max="17"></progress>
+    </div>`);
+  actions.after(counter);
+
+  // Use the existing catalogue's card style for the two relocated links.
   const section = document.getElementById('lessons-section');
   section.querySelector('.student-only > p:not([id])')?.remove();
   section.insertAdjacentHTML('beforebegin', `
-    <div class="student-only home-summary">
-      <section class="home-progress" aria-label="ההתקדמות שלי">
-        <a class="home-leaves" href="leaves.html">
-          <svg aria-hidden="true" viewBox="0 0 40 40" width="38" height="38" fill="none">
-            <path d="M7 30C-1 7 22 13 34 3c2 21-8 33-24 28Z" fill="#9cda55"/>
-            <path d="M34 3C33 23 25 34 10 31Z" fill="#40a767"/>
-            <path d="M5 36Q14 23 26 15m-9 7-1-5m-3 9 8-1" stroke="#176343" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
-          <div><div class="home-leaf-count">העלים שלי <div data-count></div></div><div data-level></div></div>
-          <span class="home-arrow" aria-hidden="true">←</span>
-        </a>
-        <div class="home-completion">
-          <label for="home-meter" id="home-count">ההתקדמות שלי</label>
-          <progress id="home-meter" value="0" max="17"></progress>
-        </div>
-      </section>
-      <section class="home-activities" aria-labelledby="activities-title">
-        <h2 id="activities-title">אתגרים ופעילויות משותפות</h2>
-        <div class="home-activity-links">
-          <a href="cross-school.html">
-            <span class="activity-icon" aria-hidden="true">
-              <svg viewBox="0 0 32 32"><path d="M5 28h22m-15 0v-9m0 2C6 21 3 18 3 13c5 0 9 2 9 8Zm0-3c0-6 3-9 9-9 0 5-3 9-9 9Zm15 10V4h-5m5 6h-2m2 6h-3m3 6h-2"/></svg>
-            </span>
-            <span><strong>אתגר בין בתי ספר</strong>מי גידל את השתיל הגבוה ביותר?</span>
-            <span class="home-arrow" aria-hidden="true">←</span>
-          </a>
-          <a href="gallery.html">
-            <span class="activity-icon" aria-hidden="true">
-              <svg viewBox="0 0 32 32"><rect x="4" y="5" width="24" height="22" rx="4"/><circle cx="12" cy="12" r="2.5"/><path d="m5 24 7-6 4 3 6-7 6 7"/></svg>
-            </span>
-            <span><strong>גלריית הפרויקטים</strong>פרויקטי הגמר של כל בתי הספר</span>
-            <span class="home-arrow" aria-hidden="true">←</span>
-          </a>
-        </div>
-      </section>
-    </div>`);
-  const summary = section.previousElementSibling;
-  leaves.className = level.className = '';
-  summary.querySelector('[data-count]').replaceWith(leaves);
-  summary.querySelector('[data-level]').replaceWith(level);
+    <section class="student-only home-summary home-activities max-w-5xl mx-auto px-6 pt-10" aria-labelledby="activities-title">
+      <h2 id="activities-title" class="text-3xl font-black text-green-900 mb-6 text-center">אתגרים ופעילויות משותפות</h2>
+      <div class="grid md:grid-cols-2 gap-6"></div>
+    </section>`);
+  const activities = section.previousElementSibling.querySelector('.grid');
+  for (const [link,icon,title,description] of [
+    [challenge,'🌍','אתגר בין בתי ספר','מי גידל את השתיל הגבוה ביותר?'],
+    [projects,'🖼','גלריית הפרויקטים','פרויקטי הגמר של כל בתי הספר']
+  ]) {
+    link.className = 'card bg-white rounded-2xl p-6 shadow text-center border';
+    link.innerHTML = `<div class="text-4xl mb-2">${icon}</div>
+      <h3 class="font-black mb-1">${title}</h3>
+      <p class="text-sm text-gray-500">${description}</p>`;
+    activities.append(link);
+  }
 
   // Refresh after the lesson list is rebuilt, including after cloud sync or
   // returning via browser history. An unlocked class lesson is not completion.
@@ -1211,9 +1182,8 @@ document.addEventListener('DOMContentLoaded', function studentHome() {
     document.getElementById('home-count').textContent = 'הושלמו '+done+' מתוך '+total+' שיעורים';
     if (next.getAttribute('href') === '#lessons-section') {
       note.textContent = done === total ? 'כל הכבוד! השלמתם את כל השיעורים' : 'כל הכבוד! השיעור הבא ייפתח בהמשך';
-      next.textContent = 'חזרה לרשימת השיעורים';
+      next.textContent = (done === total ? '🏆 ' : '✅ ') + 'חזרה לרשימת השיעורים';
     } else {
-      next.textContent = next.textContent.replace(/^🚀 /u,'');
       note.textContent = done ? 'בחרו שיעור פתוח או חזרו לשיעור שהשלמתם' : 'לחצו על שיעור 1 כדי להתחיל';
     }
     renderHeroLeaves();

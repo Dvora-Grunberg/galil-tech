@@ -181,195 +181,42 @@ body:has(.gc-retry[open]) {overflow:hidden}
 #body nav .student-only > :not([href="#lessons-section"], [href="passport.html"], [href="#sims-section"]),
 #body .hero a[href="#sims-section"] { display: none !important; }
 
-/* Home only. The shared account control retains its own position and breakpoints. */
-.home-nav {
-  background: #0c452f;
-  border-bottom: 1px solid #ffffff24;
+/* New controls inherit the original home page palette and typography. */
+#body :is(#lessons-section, #sims-section, #tools-section) { scroll-margin-top: 84px; }
+.home-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.home-leaves:hover > :first-child { text-decoration: underline; }
+#home-meter {
+  display: block;
+  width: 100%;
+  height: .5rem;
+  appearance: none;
+  border: none;
+  background: rgb(255 255 255 / 20%);
+  border-radius: 1rem;
+  overflow: hidden;
 }
-.home-links {
-  display: flex;
-  gap: clamp(6px, 1.6vw, 24px);
-  align-items: center;
-  font-size: 1.05rem;
-  font-weight: 700;
-}
-.home-links a, .home-staff {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 12px;
-  min-height: 44px;
-  border-radius: 10px;
-}
-.home-links a:hover, .home-staff:hover { background: #ffffff1c; }
-.home-staff {
-  font-size: .9rem;
-  color: #ddfce8;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  margin-top: 6px;
-}
-.home-nav a:focus-visible, .home-actions a:focus-visible, .home-staff:focus-visible {
-  outline: 3px solid #fff;
+#home-meter::-webkit-progress-bar { background: transparent; }
+#home-meter::-webkit-progress-value { background: currentColor; border-radius: 1rem; }
+#home-meter::-moz-progress-bar { background: currentColor; border-radius: 1rem; }
+#body :is(.home-links a, .home-actions a, .home-leaves, .home-activities a, .home-staff):focus-visible {
+  outline: 3px solid currentColor;
   outline-offset: 3px;
 }
-.home-summary a:focus-visible { outline: 3px solid #146146; outline-offset: 3px; }
-#body :is(#lessons-section, #sims-section, #tools-section) { scroll-margin-top: 84px; }
-
-.mode-teacher .hero { min-height: 100vh; }
-.mode-student .hero {
-  background-color: #135436;
-  background-image: linear-gradient(98deg, #0b432fab, #07452fe8 48%, #104e33a8),
-    url('https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?w=1600&q=80');
-  background-size: cover;
-  background-position: center;
-}
-.mode-student .home-intro { padding: clamp(38px, 4vw, 68px) 20px 90px; }
-.home-intro .student-only h1 { font-size: clamp(2.8rem, 6vw, 4.65rem); font-weight: 900; line-height: 1.1; }
-.home-intro h1 span { color: #c2f977; }
-.home-intro .student-only p {
-  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
-  line-height: 1.5;
-  margin-top: 12px;
-  text-wrap: balance;
-}
-.home-actions, .home-activity-links {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.home-actions { max-width: 560px; margin: 28px auto 0; }
-.home-actions a {
-  background: white;
-  color: #10432e;
-  border-radius: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  font-size: 1.18rem;
-  font-weight: 800;
-  line-height: 1.35;
-  min-height: 60px;
-  padding: 12px 18px;
-  box-shadow: 0 4px 14px #052d2b21;
-}
-.home-actions a:hover { background: #eef9ef; }
-#hero-next-cta { background: #b6f35f; }
-#hero-next-cta:hover { background: #ccff89; }
-#hero-next-cta::after, .home-arrow { font-size: 1.45rem; font-weight: 700; line-height: 1; }
-#hero-next-cta::after { content: '←'; }
-
-.home-summary {
-  width: min(920px, calc(100% - 40px));
-  position: relative;
-  margin: -46px auto 0;
-  color: #113f2e;
-}
-.home-progress {
-  display: grid;
-  grid-template-columns: 2fr 3fr;
-  align-items: center;
-  background: #fff;
-  box-shadow: 0 6px 22px #123f2d12;
-  border: 1px solid #e5ede7;
-  border-radius: 22px;
-  padding: 10px;
-}
-.home-leaves, .home-activity-links a {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-  padding: 10px 24px;
-  border-radius: 14px;
-  font-size: .98rem;
-  line-height: 1.45;
-  color: #476155;
-}
-.home-leaves:hover { background: #effaed; }
-.home-summary :is(strong, .home-leaf-count) {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  column-gap: 10px;
-  font-size: 1.18rem;
-  font-weight: 800;
-  color: #123f2d;
-}
-#hero-lv { font-weight: 900; color: #127143; font-size: 1.42rem; }
-.home-arrow { margin-inline-start: auto; color: #166c45; }
-.home-completion {
-  display: grid;
-  gap: 10px;
-  padding: 4px clamp(18px, 3vw, 42px);
-  border-inline-start: 1px solid #dce7df;
-  font-weight: 700;
-  font-size: 1.06rem;
-}
-#home-meter {
-  width: 100%;
-  height: 10px;
-  border: 0;
-  border-radius: 8px;
-  appearance: none;
-  overflow: hidden;
-  color: #238650;
-  background: #e4eee8;
-}
-#home-meter::-webkit-progress-bar { background: #e4eee8; }
-#home-meter::-webkit-progress-value { background: #238650; border-radius: 8px; }
-#home-meter::-moz-progress-bar { background: #238650; border-radius: 8px; }
-.home-activities { margin-top: 34px; }
-.home-activities h2 { font-size: 1.36rem; margin-bottom: 14px; font-weight: 800; }
-.home-activity-links a { padding: 19px 22px; background: #fff; border: 1px solid #dae6de; }
-.home-activity-links a:hover { border-color: #4a925e; background: #fcfffc; }
-.activity-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 52px;
-  height: 52px;
-  background: #e6f5da;
-  color: #35752a;
-  border-radius: 15px;
-}
-.home-activity-links a:last-child .activity-icon { background: #fff0da; color: #a65317; }
-.activity-icon svg { width: 32px; height: 32px; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; fill: none; }
-.mode-student #lessons-section { padding-top: 46px; }
-.mode-student #lessons-progress-note { color: #536c62; font-size: 1rem; }
-
 @media (max-width: 900px) {
-  .mode-student .home-nav > div { gap: 5px 10px; padding-block: 8px 4px; }
-  #body :is(#lessons-section, #sims-section, #tools-section) { scroll-margin-top: 132px; }
-  .home-progress { grid-template-columns: 1fr 1.3fr; }
-  .home-leaves, .home-activity-links a { padding: 12px 14px; gap: 12px; }
+  #body :is(#lessons-section, #sims-section, #tools-section) { scroll-margin-top: 142px; }
 }
-@media (max-width: 700px) {
-  .home-summary { width: calc(100% - 28px); }
-  .home-activity-links, .home-progress { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .home-completion { padding: 14px; border-inline: 0; border-top: 1px solid #dce7df; }
-  .home-leaves { padding-block: 6px; }
-  .home-activities { margin-top: 26px; }
-  .home-activities h2 { font-size: 1.18rem; }
-  .home-actions { gap: 10px; }
-  .home-actions a { font-size: 1.07rem; padding-inline: 12px; min-height: 55px; }
+@media (max-width: 420px) {
+  .mode-student .gc-account-nav-inner { padding-inline: 10px; }
+  .mode-student .home-intro { padding-inline: 12px; }
+  .mode-student .home-brand { overflow-wrap: normal; }
+  .mode-student .home-links { gap: 0 6px; }
 }
-@media (max-width: 540px) {
-  .mode-student .home-nav > div { padding-inline: 10px; }
-  .home-brand > div > div:last-child { display: none; }
-  .home-brand > div > div:first-child { font-size: .99rem; }
-  .home-links { width: 100%; font-size: .94rem; gap: 0; }
-  .home-links a { padding-inline: 8px; }
-  .mode-student .home-intro { padding: 30px 16px 68px; }
-  .home-actions { grid-template-columns: 1fr; margin-top: 20px; width: min(100%, 344px); }
-  .home-summary { margin-top: -38px; }
-  .activity-icon { width: 42px; height: 42px; }
-  .activity-icon svg { width: 26px; height: 26px; }
-  .home-activity-links a { font-size: .9rem; gap: 10px; }
-  .home-summary :is(strong, .home-leaf-count) { font-size: 1.08rem; }
-}
-@media (max-width: 375px) {
-  .home-brand > span { display: none; }
-  .home-links a { font-size: .88rem; padding-inline: 5px; }
+@media (max-width: 360px) {
+  .mode-student .gc-account-nav-inner {
+    padding-inline: 4px;
+    column-gap: 4px;
+    grid-template-columns: minmax(0, 1fr) fit-content(66%);
+  }
+  .mode-student .home-brand { gap: 4px; }
+  .mode-student .home-links { column-gap: 4px; }
 }

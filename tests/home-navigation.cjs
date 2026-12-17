@@ -31,12 +31,31 @@ async function load(name,store={}) {
   return dom.window;
 }
 
+// Rearranging the page should preserve the original colours, type and emoji.
+function originalHomeStyle(d){
+  const source=JSDOM.fragment(read('index.html'));
+  for(const sel of ['nav .student-only a[href="#lessons-section"]','nav .student-only a[href="passport.html"]',
+    'nav .student-only a[href="#sims-section"]','.hero > .absolute','.hero .student-only > :first-child',
+    '.hero .student-only h1','.hero .student-only > p']){
+    assert.equal(d.querySelector(sel).outerHTML,source.querySelector(sel).outerHTML,sel);
+  }
+  for(const sel of ['nav','nav a[href="index.html"]','.hero','#hero-lv','#hero-lvl','#hero-next-cta','.hero a[href="passport.html"]']){
+    const original=source.querySelector(sel), current=d.querySelector(sel);
+    for(const cls of original.classList)assert(current.classList.contains(cls),sel+' '+cls);
+    assert(current.textContent.trim().startsWith(original.textContent.trim().split(/\s+/)[0]),sel);
+  }
+  const staff=d.querySelector('footer .home-staff');
+  assert(staff.classList.contains('bg-yellow-500')&&staff.textContent.startsWith('👨‍🏫'));
+  assert.deepEqual(Array.from(d.querySelectorAll('.home-activities a'),a=>a.firstElementChild.textContent),['🌍','🖼']);
+}
+
 async function home(){
   const w=await load('index.html'),d=w.document;
   const el=sel=>d.querySelector(sel);
   const shown=sel=>w.getComputedStyle(el(sel)).display!=='none';
   try{
     assert.deepEqual(hrefs(d,'nav .student-only a'),['#lessons-section','passport.html','#sims-section']);
+    originalHomeStyle(d);
     assert.equal(el('.home-brand').getAttribute('href'),'index.html');
     assert.equal(el('nav #gc-account-control button').textContent,'כניסה לחשבון');
     assert(!el('nav [onclick="switchToTeacher()"]'));
