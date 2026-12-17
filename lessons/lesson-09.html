@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -390,35 +391,75 @@ function detectAns(i,el,ans){
   if(detectDone===3){document.getElementById('detective-done').classList.remove('hidden');document.getElementById('q-detect-wrap').classList.add('show');addLv(5);mascotSay('3/3! חוקר מרחוק מקצועי','🔍');}
 }
 
-// P3.1: undo history for macro canvas
-const _canvasHist=[];
-function undoCanvas(){
-  if(!_canvasHist.length)return;_canvasHist.pop();
-  const c=document.getElementById('macro-canvas');const ctx=c.getContext('2d');
-  if(_canvasHist.length>0)ctx.putImageData(_canvasHist[_canvasHist.length-1],0,0);
-  else ctx.clearRect(0,0,c.width,c.height);
+// Store the drawing as normalized strokes, not an image or the undo buffer.
+// Bound the encoded size so a sketch leaves space for text in the same record.
+let sketch = [], drawing = null;
+const canvas9 = document.getElementById('macro-canvas');
+function renderSketch(){
+  const ctx = canvas9.getContext('2d');
+  ctx.clearRect(0,0,canvas9.width,canvas9.height);
+  ctx.strokeStyle='#1e40af';ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';
+  for (const line of sketch) {
+    ctx.beginPath();
+    line.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.stroke();
+  }
 }
-// Canvas drawing
+function saveSketch(){
+  const code = n => n.toString(36).padStart(2,'0');
+  const size = sketch.reduce((sum,s)=>sum+s.length,0);
+  const step = Math.max(1,Math.ceil(size/1200));
+  const strokes=sketch.slice(-200).map(line=>line.filter((p,i)=>i%step===0 || i===line.length-1)
+    .map(([x,y])=>code(x)+code(y)).join(''));
+  GC.savePassport('lesson9Sketch',{strokes,submitted:drawingSaved});
+}
+function restoreSketch(){
+  const old=GC.getPassport('lesson9Sketch');
+  if (!old || !Array.isArray(old.strokes)) return;
+  sketch=old.strokes.slice(-200).filter(s=>typeof s==='string' && /^(?:[a-z0-9]{4})+$/.test(s))
+    .map(s=>s.match(/.{4}/g).map(v=>[parseInt(v.slice(0,2),36),parseInt(v.slice(2),36)]));
+  drawingSaved=old.submitted===true;
+  if(drawingSaved){
+    document.getElementById('drawing-saved').classList.remove('hidden');
+    document.getElementById('q-macro-wrap').classList.add('show');
+  }
+  renderSketch();
+}
+function undoCanvas(){sketch.pop();renderSketch();saveSketch();}
+function clearCanvas(){sketch=[];renderSketch();saveSketch();}
 function initCanvas(){
-  const canvas=document.getElementById('macro-canvas');const ctx=canvas.getContext('2d');
-  canvas.width=canvas.offsetWidth||600;canvas.height=Math.min(280,canvas.offsetWidth*0.5);
-  let drawing=false,lx=0,ly=0;
-  ctx.strokeStyle='#1e40af';ctx.lineWidth=2;ctx.lineCap='round';
-  function saveH(){if(_canvasHist.length>25)_canvasHist.shift();_canvasHist.push(ctx.getImageData(0,0,canvas.width,canvas.height));}
-  function getPos(e){const r=canvas.getBoundingClientRect();if(e.touches)return{x:(e.touches[0].clientX-r.left)*(canvas.width/r.width),y:(e.touches[0].clientY-r.top)*(canvas.height/r.height)};return{x:(e.clientX-r.left)*(canvas.width/r.width),y:(e.clientY-r.top)*(canvas.height/r.height)};}
-  canvas.addEventListener('mousedown',e=>{drawing=true;saveH();const p=getPos(e);lx=p.x;ly=p.y;});
-  canvas.addEventListener('mousemove',e=>{if(!drawing)return;const p=getPos(e);ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(p.x,p.y);ctx.stroke();lx=p.x;ly=p.y;});
-  canvas.addEventListener('mouseup',()=>drawing=false);canvas.addEventListener('mouseleave',()=>drawing=false);
-  canvas.addEventListener('touchstart',e=>{e.preventDefault();drawing=true;saveH();const p=getPos(e);lx=p.x;ly=p.y;},{passive:false});
-  canvas.addEventListener('touchmove',e=>{e.preventDefault();if(!drawing)return;const p=getPos(e);ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(p.x,p.y);ctx.stroke();lx=p.x;ly=p.y;},{passive:false});
-  canvas.addEventListener('touchend',()=>drawing=false);
+  // The drawing panel starts hidden, so its offsetWidth is zero on load.
+  canvas9.width=600;canvas9.height=280;canvas9.style.touchAction='none';
+  const point=e=>{
+    const r=canvas9.getBoundingClientRect();
+    const scale=(d,w,n)=>Math.round(Math.max(0,Math.min(n,d*n/(w||1))));
+    return [scale(e.clientX-r.left,r.width,600),scale(e.clientY-r.top,r.height,280)];
+  };
+  canvas9.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    canvas9.setPointerCapture(e.pointerId);
+    drawing=[point(e)];sketch.push(drawing);
+  });
+  canvas9.addEventListener('pointermove',e=>{
+    if(!drawing || !e.isPrimary)return;
+    const p=point(e), last=drawing[drawing.length-1];
+    if(Math.hypot(p[0]-last[0],p[1]-last[1])<2)return;
+    drawing.push(p);renderSketch();
+  });
+  function finish(){if(drawing){drawing=null;saveSketch();}}
+  canvas9.addEventListener('lostpointercapture',finish);
+  canvas9.addEventListener('pointerup',finish);
+  restoreSketch();
+  if(window.GC_SYNC && GC_SYNC.initialPull) GC_SYNC.initialPull.then(()=>{
+    if(!drawing && !sketch.length && !drawingSaved)restoreSketch();
+  });
 }
-function clearCanvas(){_canvasHist.length=0;const c=document.getElementById('macro-canvas');c.getContext('2d').clearRect(0,0,c.width,c.height);}
 function saveDrawing(){
-  if(drawingSaved)return;drawingSaved=true;
+  if(drawingSaved)return;
+  drawingSaved=true;saveSketch();
   document.getElementById('drawing-saved').classList.remove('hidden');
   addLv(10);document.getElementById('q-macro-wrap').classList.add('show');
-  mascotSay('ציור מאקרו נשמר! הכיתה כולה תתחבר יחד','✏️');
+  mascotSay('ציור המאקרו נשמר!','✏️');
 }
 
 // Ideas

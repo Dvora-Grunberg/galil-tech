@@ -488,12 +488,9 @@ function nextAfterLastCompleted(){
 // core.js מקדם אותו ברגע שהשיעור הושלם - אין צורך להתנתק.
 function unlockedThrough(){ return Math.max(parseInt(localStorage.getItem('gc_unlocked_through')||'1',10)||1, nextAfterLastCompleted()); }
 function lessonUnlocked(n){ return n<=unlockedThrough(); }
-// הושלם = דגל completed. הדגלים נמחקים מקומית ביציאה (wipeLocalProgress) ולא נשמרים בגיליון,
-// לכן שיעור שלפני הנעילה ויש בו עלים נחשב גם הוא הושלם (חוזרים ממחשב אחר). שיעור שהמדריך/ה
-// פתח/ה ועוד לא נגעו בו (0 עלים) - לא מסומן כהושלם.
+// New records distinguish personal completion from a class-wide unlock.
 function lessonDone(n){
-  if(lessonCompletedFlag(n)) return true;
-  return n<unlockedThrough() && parseInt(localStorage.getItem('ls'+n)||'0',10)>0;
+  return GC.wasLessonDone(studentTrack(), n);
 }
 // מסלול לפי בית הספר של התלמיד/ה (data/roster.js, track). בלי זהות / בית ספר לא מוכר = חטיבה.
 function studentTrack(){

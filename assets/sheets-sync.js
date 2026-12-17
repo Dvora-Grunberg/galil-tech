@@ -135,6 +135,32 @@
     const localPassport = localStorage.getItem('passport1');
     if ((!localPassport || localPassport === '{}') && row.passport1 && row.passport1 !== '{}') {
       localStorage.setItem('passport1', row.passport1);
+    } else if (localPassport && row.passport1) {
+      // An already signed-in computer can have a passport but no history, or
+      // older results for another lesson. Preserve unrelated local passport edits.
+      try {
+        const local = JSON.parse(localPassport), remote = JSON.parse(row.passport1);
+        if (remote && remote.lessonProgress && typeof remote.lessonProgress === 'object') {
+          const merged = { ...remote, ...local };
+          merged.lessonProgress = { ...local.lessonProgress };
+          for (const [k,theirs] of Object.entries(remote.lessonProgress)) {
+            if (!/^(elementary|middle):([1-9]|1[0-7])$/.test(k) || !theirs || typeof theirs !== 'object') continue;
+            const ours = merged.lessonProgress[k];
+            if (!ours || Number(theirs.updated) > Number(ours.updated || 0)) merged.lessonProgress[k] = theirs;
+          }
+          merged.answers = { ...local.answers };
+          for (const [k,answer] of Object.entries(remote.answers || {})) {
+            if (!/^[a-zA-Z0-9_-]+$/.test(k) || ['__proto__','constructor','prototype'].includes(k)) continue;
+            const existing = merged.answers[k];
+            if (answer && (!existing || Number(answer.ts) > Number(existing.ts || 0))) {
+              merged.answers[k] = answer;
+              if (typeof answer.text === 'string') merged[k] = answer.text;
+            }
+          }
+          const text = JSON.stringify(merged);
+          if (text !== localPassport) localStorage.setItem('passport1',text);
+        }
+      } catch (e) { /* retain the existing local passport when a cell is malformed */ }
     }
     const localAch = localStorage.getItem('gc_achievements');
     if ((!localAch || localAch === '{}') && row.achievements && row.achievements !== '{}') {

@@ -133,3 +133,18 @@ textarea:focus,
 input[type=number]:focus,
 input[type=text]:focus,
 select:focus { outline: 2px solid #84cc16; }
+
+/* Shared, keyboard-accessible navigation for both sets of lesson pages. */
+#dots[hidden] {display:none !important}
+.gc-stages {display:flex;flex-wrap:wrap;gap:clamp(4px,1vw,10px);justify-content:center;margin:16px auto 0;direction:rtl}
+.gc-stages button {display:grid;place-items:center;min-width:32px;min-height:34px;padding:0 9px;border-radius:50px;font:700 16px/1.2 Heebo,Arial,sans-serif;color:#f1ffec;background:#ffffff20;border:1px solid #ffffffaa;cursor:pointer}
+.gc-stages button:disabled {cursor:default;background:transparent;border-color:#ffffff52;color:#ffffffad}
+.gc-stages button[aria-current],.gc-stages button:enabled:hover {background:#dcfce7;color:#14532d;border-color:#dcfce7}
+.gc-stages button:focus-visible {outline:3px solid #fde68a;outline-offset:3px}
+.gc-stages-note {color:#fff;font-size:15px;text-align:center;margin-top:8px}
+.gc-stages-note:empty {display:none}
+.gc-picked {outline:2px solid #1d4ed8;outline-offset:2px}
+.gc-picked::after {content:'הבחירה שלכם';display:block;width:fit-content;margin:5px auto 0;background:#eff6ff;color:#1e40af;font:700 13px/1.5 Heebo,Arial,sans-serif;border-radius:10px;padding:0 8px}
+.gc-ladder-history {padding:12px 16px;border-radius:14px;margin:12px 0;background:#f0fdf4;color:#14532d}
+.gc-ladder-history summary {font-weight:bold;cursor:pointer}
+.gc-ladder-history p {margin-top:6px}

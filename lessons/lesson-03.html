@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -441,7 +442,8 @@ let photoOk = 0;
 let symptomDone = 0;
 let plantMissions = [];
 let plantLeaves = false;
-let plantEntrySaved = false;
+let plantEntrySaved = !!GC.getPassport('lesson3');
+if (plantEntrySaved) document.getElementById('plant-entry-saved').classList.remove('hidden');
 
 // ── NAVIGATION ──
 function goTo(n) {
@@ -654,7 +656,7 @@ function checkPlant(el, idx) {
 
 // ── PLANT PASSPORT ENTRY ──
 function savePlantEntry() {
-  if (plantEntrySaved) return;
+  const alreadySaved = plantEntrySaved;
   const name = document.getElementById('plant-name').value.trim();
   const desc = document.getElementById('plant-desc').value.trim();
   if (!name && !desc) { mascotSay('תנו שם לשתיל ותארו אותו!', '📔'); return; }
@@ -665,7 +667,7 @@ function savePlantEntry() {
   if (name) localStorage.setItem('plantName', name);
   plantEntrySaved = true;
   document.getElementById('plant-entry-saved').classList.remove('hidden');
-  addLv(10);
+  if (!alreadySaved) addLv(10);
   mascotSay('השתיל קיבל שם! ✨ ' + (name || ''), '📔');
   checkStep5Done();
 }

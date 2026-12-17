@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -792,6 +793,7 @@ function initDrag(bank,zones,onOk,onDone){
     el.addEventListener('touchend',e=>{if(!tc2)return;tc2.remove();tc2=null;const t=e.changedTouches[0];const tgt=document.elementFromPoint(t.clientX,t.clientY);const z=tgt?.closest('.drop-zone');if(z&&drag)dropOnZone(z,drag.dataset.val,onOk,onDone);drag=null;});
   });
   zones.querySelectorAll('.drop-zone').forEach(z=>{
+    z.restoreMatch = () => dropOnZone(z,z.dataset.answer,onOk,onDone);
     z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag-over');});
     z.addEventListener('dragleave',()=>z.classList.remove('drag-over'));
     z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('drag-over');if(!drag)return;dropOnZone(z,e.dataTransfer.getData('text/plain'),onOk,onDone);});

@@ -95,7 +95,17 @@
     if (own(p,key)) p[key]=text;
     if (obj(p.answers)&&obj(p.answers[key])) p.answers[key]={...p.answers[key],text,ts:Date.now()};
   }
+  // An explicit edit here supersedes the draft the lesson saved on input.
+  // Do not create a lesson record or mark a step complete from the passport.
+  function updateDraft(p,n,id,value) {
+    const record=p.lessonProgress && p.lessonProgress['middle:'+n];
+    if (!record || !obj(record.fields) || !own(record.fields,id)) return;
+    record.fields[id]=str(value);
+    record.updated=Date.now();
+  }
   function setProfile(p,v) {
+    updateDraft(p,3,'plant-name',v.name);
+    updateDraft(p,3,'plant-desc',v.description);
     p.plantName=v.name;
     p.plantSpecies=v.species;
     p.plantingDate=v.date;
@@ -131,11 +141,18 @@
       // Keep course-specific fields and original date provenance.
       if (!obj(p.lesson4)) throw new Error('הרשומה השתנתה. טענו מחדש את הדרכון.');
       p.lesson4={...p.lesson4,...normalized};
+      updateDraft(p,4,'p4-height',normalized.height);
+      updateDraft(p,4,'p4-obs',normalized.obs);
       return p;
     }
     if (!['measurements','growthData'].includes(ref.source)) throw new Error('רשומה לא מוכרת.');
     const hit=refs(p[ref.source]).find(r=>r.key===ref.key);
     if (!hit) throw new Error('הרשומה השתנתה. טענו מחדש את הדרכון.');
+    if (ref.source==='measurements' && hit.entry.lesson===4) {
+      updateOpen(p,'l04e_height',str(normalized.height));
+      updateOpen(p,'l04e_leaves',str(normalized.leaves));
+      updateOpen(p,'l04e_observe',normalized.obs);
+    }
     p[ref.source]=p[ref.source].slice();
     p[ref.source][hit.index]={...hit.entry,...normalized,passportRecordKey:hit.key};
     return p;
@@ -163,6 +180,9 @@
     } else {
       if (!obj(p[ref.key]) || !own(p[ref.key],ref.field)) throw new Error('הרשומה השתנתה.');
       p[ref.key]={...p[ref.key],[ref.field]:text};
+      const n=Number(ref.key.slice(6));
+      const id=n===2 ? 'passport-2' : (n===8 && ref.field==='idea') ? 'syn-idea' : 'p'+n+'-'+ref.field;
+      updateDraft(p,n,id,text);
     }
     return p;
   }

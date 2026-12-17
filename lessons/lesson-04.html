@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -446,7 +447,8 @@ let lv = parseInt(localStorage.getItem('ls4') || '0');
 let maxReached = 1;
 let measureDone = [];
 let measureLeaves = false;
-let entry4Saved = false;
+let entry4Saved = !!GC.getPassport('lesson4');
+if (entry4Saved) document.getElementById('p4-saved').classList.remove('hidden');
 
 function goTo(n) {
   if (n < 1 || n > STEPS) return;
@@ -558,7 +560,7 @@ function checkMeasure(el, idx) {
 }
 
 function saveEntry4() {
-  if (entry4Saved) return;
+  const alreadySaved = entry4Saved;
   const h = document.getElementById('p4-height').value;
   const obs = document.getElementById('p4-obs').value.trim();
   if (!h && !obs) { mascotSay('מלאו לפחות גובה או תצפית!', '📔'); return; }
@@ -567,7 +569,7 @@ function saveEntry4() {
   localStorage.setItem('passport1', JSON.stringify(existing));
   entry4Saved = true;
   document.getElementById('p4-saved').classList.remove('hidden');
-  addLv(10);
+  if (!alreadySaved) addLv(10);
   mascotSay('מדידה ראשונה נשמרה! בשיעורים הבאים נשווה 📈', '📔');
   checkStep5Done();
 }

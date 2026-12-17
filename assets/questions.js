@@ -45,8 +45,10 @@ GC.getSessionQuestions = function(lessonId, count) {
   if (!bank || !bank.length) return [];
   const seedKey = 'gc_qseed_' + lessonId;
   let seed = parseInt(localStorage.getItem(seedKey) || '0');
-  // Advance seed each session
-  seed = (seed + 1) % bank.length;
+  // Keep the same question pair while reviewing an existing answer set.
+  const saved = GC.getLessonRecord && GC.getLessonRecord('middle', lessonId);
+  seed = Number.isInteger(saved && saved.bonusSeed) && saved.bonusSeed >= 0
+    ? saved.bonusSeed % bank.length : (seed + 1) % bank.length;
   localStorage.setItem(seedKey, seed);
   const result = [];
   for (let i = 0; i < count && i < bank.length; i++) {
@@ -62,6 +64,7 @@ GC.injectBonusQuestions = function(lessonId, containerId) {
   const container = document.getElementById(containerId);
   if (!container || !questions.length) return;
 
+  container.replaceChildren();
   const wrapper = document.createElement('div');
   wrapper.className = 'mt-5 space-y-4';
   wrapper.innerHTML = '<p class="font-bold text-sm text-purple-700 mb-3">⚡ שאלות בונוס (מהבנק):</p>';

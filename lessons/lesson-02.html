@@ -9,6 +9,7 @@
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
   <script src="../assets/core.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
   <script src="../assets/identity.js"></script>
@@ -471,7 +472,8 @@ let maxReached = 1;
 let timelineOk = 0;
 let missionsDone = [];
 let missionLeaves = false;
-let entrySaved = false;
+let entrySaved = !!GC.getPassport('lesson2');
+if (entrySaved) document.getElementById('entry-saved').classList.remove('hidden');
 
 // ── NAVIGATION ──
 function goTo(n) {
@@ -641,7 +643,7 @@ function checkMission(el, idx) {
 
 // ── PASSPORT ENTRY ──
 function saveEntry() {
-  if (entrySaved) return;
+  const alreadySaved = entrySaved;
   const text = document.getElementById('passport-2').value.trim();
   if (!text) { mascotSay('כתבו משהו שראיתם!', '📔'); return; }
   const existing = JSON.parse(localStorage.getItem('passport1') || '{}');
@@ -649,7 +651,7 @@ function saveEntry() {
   localStorage.setItem('passport1', JSON.stringify(existing));
   entrySaved = true;
   document.getElementById('entry-saved').classList.remove('hidden');
-  addLv(10);
+  if (!alreadySaved) addLv(10);
   mascotSay('תיעוד מעולה! הדרכון גדל 📔', '🌱');
   checkStep5Done();
 }

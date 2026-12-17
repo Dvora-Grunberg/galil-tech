@@ -190,7 +190,7 @@ function ansQ(el, correct, qid) {
     fb.textContent = correct ? '✅ מצוין! +5 עלים 🌿' : '❌ לא בדיוק – תשובה נכונה מסומנת בירוק';
     fb.classList.remove('hidden');
   }
-  if (correct) GC.addLeaves(GC.POINTS.quiz_correct || 5, 'K');
+  if (correct && !GC.restoringLesson) GC.addLeaves(GC.POINTS.quiz_correct || 5, 'K');
   // Run lesson-registered cascade
   const casc = GC._cascades[qid];
   if (casc) casc(correct);
@@ -345,7 +345,7 @@ GC.Tutorial = (function () {
 
   return {
     start: function (id, stepList) {
-      if (!id || !stepList || !stepList.length) return;
+      if (GC.lessonInReview || !id || !stepList || !stepList.length) return;
       if (localStorage.getItem('gc_tutorial_' + id) === '1') return;
       tutId = id; steps = stepList; idx = 0;
       buildOverlay();
@@ -472,23 +472,44 @@ GC.getOpenAnswer = function(key) {
   return p[key] || '';
 };
 
-// מאתר כל [data-answer-key] בעמוד, ממלא ערך קיים ושומר אוטומטית ב-input (debounce
-// 1.2 שניות) וב-blur — כדי שתשובות לא יאבדו גם אם התלמיד/ה לא לוחצ/ת על כפתור "שמור".
+// Write the draft synchronously. Only the network transfer is debounced, so changing
+// page or signing out immediately cannot discard the last edit or fire a stale timer.
 GC.bindOpenAnswers = function() {
   document.querySelectorAll('[data-answer-key]').forEach(function(el) {
     const key = el.dataset.answerKey;
     const existing = GC.getOpenAnswer(key);
     if (existing && !el.value) el.value = existing;
-    let t = null;
-    el.addEventListener('input', function() {
-      clearTimeout(t);
-      t = setTimeout(function() { GC.saveOpenAnswer(key, el.value.trim()); }, 1200);
-    });
-    el.addEventListener('blur', function() {
-      clearTimeout(t);
-      GC.saveOpenAnswer(key, el.value.trim());
-    });
+    if (el.dataset.answerBound) return;
+    el.dataset.answerBound = '1';
+    const student = () => {
+      const id = window.GC_ID && GC_ID.getIdentity();
+      return id && JSON.stringify([id.school,id.className,id.code,id.track || 'middle']);
+    };
+    const owner = student();
+    const save = () => {
+      if (owner !== student()) return;
+      const text = el.value.trim();
+      if (text !== GC.getOpenAnswer(key)) GC.saveOpenAnswer(key, text);
+    };
+    el.addEventListener('input', save);
+    el.addEventListener('change', save);
   });
+};
+
+// Keys follow the actual lesson URL. Some elementary accounts still carry a
+// legacy "middle" track on the server. Class-wide access is not completion.
+GC.getLessonRecord = function(track, n) {
+  const history = GC.getPassport('lessonProgress');
+  return history && history[track + ':' + n];
+};
+GC.wasLessonDone = function(track, n) {
+  const row = GC.getLessonRecord(track, n);
+  if (row) return row.done === true;
+  if (GC.getLessonRecord(track === 'elementary' ? 'middle' : 'elementary', n)) return false;
+  // Pre-upgrade sessions only had a local completion flag. On a new computer
+  // keep the same limited fallback the home page used for legacy accounts.
+  return localStorage.getItem('lesson' + n + '_completed') === '1' ||
+    (Number(localStorage.getItem('gc_unlocked_through')) > n && Number(localStorage.getItem('ls' + n)) > 0);
 };
 
 // Append to array in passport (for measurement history)
@@ -952,7 +973,7 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
         GC_ID.syncUnlockedThrough();
         if (!already && window.GC_SYNC && typeof GC_SYNC.scheduleSync === 'function') GC_SYNC.scheduleSync();
       }
-      showSessionEndBanner();
+      if (!already && !GC.lessonInReview) showSessionEndBanner();
     }
   }
   function start() {

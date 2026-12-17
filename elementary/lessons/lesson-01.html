@@ -9,6 +9,7 @@
   <!-- תשתית משותפת עם החטיבה (במכוון - כדי שכניסה/תשובות/עלים יעבדו אותו דבר). אין elementary/assets. -->
   <link rel="stylesheet" href="../../assets/core.css">
   <script src="../../assets/core.js"></script>
+  <script src="../../assets/lesson-progress.js"></script>
   <script src="../../assets/points.config.js"></script>
   <script src="../../data/roster.js"></script>
   <script src="../../assets/identity.js"></script>
@@ -582,6 +583,7 @@ function renderStairs() {
 
 function renderLadderQuestion() {
   const l = LADDER[ladderIdx];
+  document.getElementById('ladder-q').dataset.rung = String(ladderIdx);
   document.getElementById('ladder-q').textContent = `${l.emoji} כמה אנשים גרים ב${l.place === 'העולם' ? 'כל העולם' : l.place}? נחשו!`;
   document.getElementById('ladder-opts').innerHTML = l.opts.map((o, i) =>
     `<button class="guess-btn p-3 md:p-4 text-base md:text-xl font-black" onclick="ladderGuess(${i},this)">${o}</button>`).join('');
