@@ -535,7 +535,7 @@ function renderStudentLessons(){
       </div>`;
     }
     const isNext=l.n===next;
-    const retry=done && GC.canRetryLesson(studentTrack(),l.n);
+    const retry=done && GC.retryLabel(studentTrack(),l.n);
     return `<div class="card bg-white rounded-2xl p-5 shadow border-t-4 ${border} relative flex flex-col${isNext?' ring-4 ring-lime-400':''}">
       ${done?'<div class="absolute top-2 left-2 bg-green-500 text-white text-xs font-black px-2 py-0.5 rounded-full">✅</div>':''}
       ${isNext?'<div class="absolute top-2 left-2 bg-lime-500 text-white text-xs font-black px-2 py-0.5 rounded-full">הבא בתור</div>':''}
@@ -543,7 +543,7 @@ function renderStudentLessons(){
         <p class="text-2xl mb-1">${l.icon}</p><p class="font-black">שיעור ${l.n}</p><p class="text-xs text-gray-500">${lessonEsc(l.sub)}</p>
         <span class="text-xs ${done?'text-green-600':'text-lime-600'} font-bold">${done?'הושלם ✅':'פתוח - התחילו!'}</span>
       </a>
-      ${retry?`<a class="gc-improve" href="${href}?retry=1" aria-label="לשפר · שיעור ${l.n}">לשפר</a>`:''}
+      ${retry?`<a class="gc-improve" href="${href}?retry=1" aria-label="${retry} · שיעור ${l.n}">${retry}</a>`:''}
     </div>`;
   }).join('');
   const note=document.getElementById('lessons-progress-note');

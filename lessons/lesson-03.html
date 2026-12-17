@@ -607,7 +607,7 @@ function buildSymptoms() {
     div.className = 'bg-gray-50 rounded-2xl p-4';
     div.innerHTML = `<p class="font-bold text-gray-800 mb-3 text-sm">🌿 סימפטום: "${item.symptom}" — מה חסר?</p>
       <div class="grid grid-cols-2 gap-2">
-        ${item.options.map(opt => `<button class="symptom-opt p-3 text-sm" onclick="symAns(${i},this,'${opt}')">${opt}</button>`).join('')}
+        ${item.options.map(opt => `<button class="symptom-opt p-3 text-sm" data-ok="${opt === item.cause ? 1 : 0}" onclick="symAns(${i},this,'${opt}')">${opt}</button>`).join('')}
       </div>
       <div id="sym-fb-${i}" class="hidden mt-2 rounded-xl p-3 text-sm"></div>`;
     zone.appendChild(div);

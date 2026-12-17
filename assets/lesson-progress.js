@@ -64,7 +64,7 @@
       if (q) {
         counter.textContent += ' · שאלה ' + (index+1) + ' מתוך ' + queue.length;
         title.textContent = q.prompt;
-        if (q.grid.dataset.retryContext) context.textContent = q.grid.dataset.retryContext;
+        context.textContent = q.context;
         const chart = q.grid.closest('.step-panel').querySelector('svg[data-retry-figure]');
         if (chart) {
           const copy = chart.cloneNode(true);
@@ -92,7 +92,7 @@
             if (item.correct) {
               solved++; gained += result.points;
               status.textContent = result.points === 1 ? 'נכון! נוסף עלה אחד 🌿' :
-                result.points ? 'נכון! נוספו ' + result.points + ' עלים 🌿' : 'נכון! כל העלים כבר אצלכם.';
+                result.points ? 'נכון! נוספו ' + result.points + ' עלים 🌿' : 'נכון! התשובה תוקנה ✓';
             } else status.textContent = 'עדיין לא. אפשר לנסות שוב בסוף הסבב.';
             next.hidden = false;
             next.textContent = index + 1 < queue.length ? 'לשאלה הבאה' : 'לסיכום';
@@ -106,8 +106,8 @@
         title.textContent = more ? 'סיימתם את הסבב' : 'סיימתם את הניסיון החוזר!';
         status.textContent = solved
           ? (solved === 1 ? 'תיקנתם תשובה אחת' : 'תיקנתם ' + solved + ' תשובות') +
-            (gained === 1 ? ' וקיבלתם עלה אחד 🌿' : ' וצברתם ' + gained + ' עלים 🌿')
-          : 'כל העלים שלכם נשמרו. אפשר לנסות שוב או לחזור לשיעור ולקרוא את ההסברים.';
+            (gained === 0 ? ' ✓' : gained === 1 ? ' וקיבלתם עלה אחד 🌿' : ' וצברתם ' + gained + ' עלים 🌿')
+          : 'אפשר לנסות שוב או לחזור לשיעור ולקרוא את ההסברים.';
         if (more) {
           next.textContent = 'לנסות שוב'; next.onclick = begin; next.hidden = false;
         }
@@ -142,10 +142,12 @@
       const done = GC.wasLessonDone(track, number);
       state = {
         done, reached: done ? total : Math.min(total-1, Math.max(1, Number(prior.reached) || 1)),
-        updated: prior.updated, retry: record(prior.retry),
+        updated: prior.updated, retry: record(prior.retry), practiceIndexed: true,
         choices: record(prior.choices), fields: record(prior.fields), matches: record(prior.matches),
         ready: record(prior.ready), awards: record(prior.awards)
       };
+      if (prior.firstOption) state.firstOption = record(prior.firstOption);
+      if (prior.corrections) state.corrections = record(prior.corrections);
       if (Number.isInteger(prior.bonusSeed)) state.bonusSeed = prior.bonusSeed;
       GC.lessonInReview = done;
     }
@@ -223,7 +225,8 @@
     function choice(el) {
       if (controls.has(el)) return controls.get(el);
       const source = el.getAttribute('onclick') || '';
-      const match = /^(\w+)\(([^;()]*)\)\s*;?\s*$/.exec(source);
+      // Quoted option labels may themselves contain parentheses, e.g. "(דישון)".
+      const match = /^(\w+)\(((?:[^;'"()]|'[^']*'|"[^"]*")*)\)\s*;?\s*$/.exec(source);
       if (!match) return null;
       const fn = match[1], args = match[2].split(',').map(s => s.trim().replace(/['"]/g,''));
       const ladder = ['ladderGuess','ratioAns','ladderNext'].includes(fn);
@@ -233,9 +236,10 @@
       else if (actions.has(fn)) group += ':' + signature(source + (fn === 'openNeed' ? el.textContent : ''));
       else if (!changeable.has(fn)) return null;
       const token = signature(source + '|' + (fn === 'rateStar' || actions.has(fn) ? '' : el.textContent));
-      const graded = ['ansQ','pickQ','pickSc'].includes(fn) && !/^ansQ:q-code[12]$/.test(group);
-      const correct = graded && args[fn === 'ansQ' ? 1 : 2] === 'true';
-      const entry = {fn, group, token, ladder, graded, correct};
+      const graded = GC.scoredQuestion(group);
+      const retryable = graded || (single.has(fn) && (el.hasAttribute('data-ok') || fn === 'placeBet'));
+      const correct = graded ? args[fn === 'ansQ' ? 1 : 2] === 'true' : el.dataset.ok === '1';
+      const entry = {fn, group, token, ladder, graded, retryable, correct};
       if (!ladder) controls.set(el,entry);
       return entry;
     }
@@ -258,7 +262,7 @@
         // Keep the previous attempt on screen until a new choice is made.
         const question = el.closest('[data-retry]');
         if (!question) {
-          if (item.graded || el.closest('[data-done]') || el.classList.contains('locked')) {
+          if (item.retryable || el.closest('[data-done]') || el.classList.contains('locked')) {
             e.stopImmediatePropagation(); return;
           }
         } else for (const old of all('.gc-picked',question)) {
@@ -268,72 +272,110 @@
       }
       if (fn === 'showDay') delete state.choices[group]; // both days matter, retain order
       state.choices[group] = token;
-      if (item.graded && !item.correct && questions.has(group)) state.retry[group] = 'missed';
+      if (item.retryable) {
+        if (item.ladder) rememberRung(el,item);
+        const q = questions.get(group);
+        if (q && !item.correct) state.retry[group] = 'missed';
+        if (q && fn === 'cmpAns') {
+          state.firstOption ||= {};
+          state.firstOption[group] = q.answers[0].token;
+        }
+      }
       mark(el,item);
       persist();
-      if (state.done && item.graded) retryButton.hidden = !pending().length;
+      if (state.done && item.retryable) retryButton.hidden = !pending().length;
     }
-    // Only a scored multiple-choice question can be retried for leaves.
-    // A vote, a prediction rewarded for participation, or an unfinished task
-    // must never generate an improvement link. The code blanks in lesson 8
-    // require a correct answer in the original lesson and stay there.
+    // A quiz pays for correctness. The other activities already pay for
+    // participation/completion (or pay nothing), so a correction is worth zero.
     const questions = new Map();
+    function registerQuestion(grid,item) {
+      const {group,fn,graded} = item;
+      if (questions.has(group)) return questions.get(group);
+      let prompt = grid.previousElementSibling;
+      // Some questions have a hint directly above the answers.
+      if (prompt && !prompt.textContent.includes('?') && prompt.previousElementSibling?.matches('p'))
+        prompt = prompt.previousElementSibling;
+      const ten = fn !== 'ansQ' ||
+        (track === 'middle' && number === 5 && !group.startsWith('ansQ:bq_'));
+      const q = {
+        group, grid, prompt:grid.dataset.retryPrompt || prompt?.textContent.trim(),
+        context:grid.dataset.retryContext || '', points:graded ? (ten ? 10 : 5) : 0, answers:[]
+      };
+      // The comparison activity randomly swaps its two buttons on every load.
+      // Recreate the student's first order before shuffling it for the retry.
+      let options = all('[onclick]',grid).filter(el => choice(el)?.group === group);
+      if (fn === 'cmpAns' && options.length === 2 &&
+          choice(options[1]).token === state.firstOption?.[group]) {
+        grid.appendChild(options[0]);
+        options.reverse();
+      }
+      for (const el of options) {
+        const {token,correct} = choice(el);
+        q.answers.push({token,correct,label:el.dataset.retryLabel || el.textContent.trim()});
+      }
+      // Some activities (e.g. choosing a growing location) accept multiple options.
+      if (!q.prompt || !q.answers.some(a => a.correct) || !q.answers.some(a => !a.correct)) return;
+      questions.set(group,q);
+      return q;
+    }
     function indexQuestions() {
       questions.clear();
       for (const el of all('.step-panel [onclick]')) {
         const item = choice(el);
-        if (!item?.graded) continue;
-        const {group,token,correct} = item;
-        const grid = el.parentElement;
-        if (!questions.has(group)) {
-          let prompt = grid.previousElementSibling;
-          // Several lessons put a hint between the prompt and the answer grid.
-          if (prompt && !prompt.textContent.includes('?') && prompt.previousElementSibling?.matches('p'))
-            prompt = prompt.previousElementSibling;
-          const ten = item.fn !== 'ansQ' ||
-            (track === 'middle' && number === 5 && !group.startsWith('ansQ:bq_'));
-          questions.set(group,{group,grid,prompt:prompt?.textContent.trim(),points:ten ? 10 : 5,answers:[]});
-        }
-        questions.get(group).answers.push({token,correct,label:el.textContent.trim()});
+        if (item?.retryable && !item.ladder) registerQuestion(el.parentElement,item);
       }
-      // Validate old answer identifiers against what is actually on this page,
-      // including the restored pair of bonus questions, before offering a retry.
+    }
+    function indexMistakes() {
+      // Validate against the current lesson, including the original bonus pair
+      // and each rung rebuilt during restore. Older records lack practice flags.
       const prior = state.retry;
       state.retry = {};
       for (const [group,q] of questions) {
-        if (!q.prompt || q.answers.length < 2 || q.answers.filter(a => a.correct).length !== 1) {
-          questions.delete(group); continue;
-        }
         const original = q.answers.find(a => a.token === state.choices[group]);
-        if (original && !original.correct) {
-          state.retry[group] = prior[group] === 'corrected' ? 'corrected' : 'missed';
-        }
+        if (!original || original.correct) continue;
+        state.retry[group] = prior[group] === 'corrected' ? 'corrected' : 'missed';
+        if (state.retry[group] === 'corrected') markCorrection(q);
       }
       return Object.keys(prior).length !== Object.keys(state.retry).length ||
         Object.keys(state.retry).some(group => prior[group] !== state.retry[group]);
     }
     function markCorrection(q) {
-      if (q.grid.nextElementSibling?.classList.contains('gc-corrected')) return;
+      const corrected = q.answers.find(a => a.correct && a.token === state.corrections?.[q.group]) ||
+        q.answers.find(a => a.correct);
+      const msg = document.createElement('span');
+      msg.className = 'gc-corrected';
+      msg.textContent = '✓ בניסיון החוזר עניתם נכון';
+      if (!q.points) msg.textContent += ' · ' + corrected.label;
+      if (q.historyLine) {
+        // The live ladder reuses the same two grids for every rung. The history
+        // is the stable place to show a correction to an earlier question.
+        q.historyLine.appendChild(msg);
+        if (q.group.split(':')[1] !== byId('ladder-q').dataset.rung) return;
+      }
       const picked = q.grid.querySelector('.gc-picked');
       if (picked) {
         picked.classList.add('gc-first-choice');
         picked.setAttribute('aria-label',picked.textContent.trim() + ' · הבחירה הראשונה שלכם');
       }
       const feedback = q.grid.nextElementSibling;
-      if (feedback?.id.startsWith('fb-')) {
-        // Keep explanations, but don't continue to announce a corrected answer as wrong.
-        const explanation = feedback.textContent.replace(/^[💡👀❌]\s*/u,'').replace(/^לא בדיוק[. ]*/,'');
+      if (q.historyLine) {
+        if (feedback) {
+          feedback.className = 'mt-3 text-sm font-bold text-green-800';
+          feedback.textContent = msg.textContent;
+        }
+        return;
+      }
+      if (feedback?.id.match(/^(fb-|(?:sym|det|hall)-fb-)/)) {
+        // Keep explanations without continuing to announce the old mistake.
+        const explanation = feedback.textContent.trim().replace(/^[💡👀❌]\s*/u,'').replace(/^לא בדיוק[. —–-]*/,'');
         feedback.textContent = explanation.includes('מסומנת בירוק') ? '' : explanation;
         feedback.className = feedback.textContent ? 'mt-2 text-sm' : 'hidden';
       }
-      const msg = document.createElement('p');
-      msg.className = 'gc-corrected';
-      msg.textContent = '✓ בניסיון החוזר עניתם נכון';
       q.grid.after(msg);
     }
     function pending() {
-      if (account() !== owner || !GC.canRetryLesson(track,number,state)) return [];
-      return Array.from(questions.values()).filter(q => state.retry[q.group] === 'missed');
+      if (account() !== owner) return [];
+      return GC.retryGroups(state).map(group => questions.get(group)).filter(Boolean);
     }
     const score = () => Number(localStorage.getItem('ls' + number) || 0);
     // Some older lessons keep a top-level "let lv" in addition to GC._lv.
@@ -355,11 +397,16 @@
       if (!item.correct) return {points:0};
       // Record the correction first. Never replay the original click handler,
       // which can also unlock panels, fire combo bonuses or save a form.
-      const before = score(), goal = GC.LESSON_GOALS[track][number];
-      const points = Math.min(q.points,Math.max(0,goal - before));
+      const before = score(), goal = GC.LESSON_GOALS[track]?.[number];
+      const points = before >= 0 && before < goal ? Math.min(q.points,goal - before) : 0;
       state.retry[q.group] = 'corrected';
+      if (q.answers.filter(a => a.correct).length > 1) {
+        state.corrections ||= {};
+        state.corrections[q.group] = item.token;
+      }
       if (!persist()) {
         state.retry[q.group] = 'missed';
+        if (state.corrections) delete state.corrections[q.group];
         return {error:'התיקון לא נשמר. פנו למורה לפני היציאה.'};
       }
       if (points) {
@@ -377,11 +424,25 @@
     };
     note.after(retryButton);
 
-    // The first elementary activity replaces the question in place at each rung.
-    // Reconstruct its reached rung and keep a readable history of earlier guesses.
+    // Capture the prompt, options and context while this rung is visible.
+    // Only the original answer token and its correction travel with the account.
+    function rememberRung(el,item) {
+      const q = registerQuestion(el.parentElement,item);
+      if (!q || q.historyLine) return;
+      let history = document.querySelector('.gc-ladder-history');
+      if (!history) {
+        history = document.createElement('details');
+        const title = document.createElement('summary');
+        title.textContent = 'התשובות שלכם בסולם המספרים'; history.appendChild(title);
+        history.className = 'gc-ladder-history'; byId('ladder-box').after(history);
+      }
+      q.historyLine = document.createElement('p');
+      q.historyLine.textContent = q.prompt + ' · הבחירה הראשונה שלכם: ' + el.textContent.trim();
+      history.appendChild(q.historyLine);
+    }
     function restoreLadder() {
       if (!byId('ladder-q')) return;
-      const lines = [];
+      document.querySelector('.gc-ladder-history')?.remove();
       for (let i=0; i<24; i++) {
         const rung = byId('ladder-q').dataset.rung;
         for (const type of ['ladder','ratio']) {
@@ -392,22 +453,15 @@
             return c && state.choices[c.group] === c.token;
           });
           if (el) {
-            el.click(); mark(el,choice(el));
-            lines.push(byId(type+'-q').textContent + ' · ' + el.textContent);
+            const item = choice(el);
+            rememberRung(el,item);
+            el.click(); mark(el,item);
           }
         }
         const next = byId('ladder-next'), c = choice(next);
         if (!c || state.choices[c.group] !== c.token || next.classList.contains('hidden')) break;
         next.click();
         if (byId('ladder-q').dataset.rung === rung) break;
-      }
-      if (lines.length) {
-        const history = document.createElement('details'), title = document.createElement('summary');
-        title.textContent = 'התשובות שלכם בסולם המספרים'; history.appendChild(title);
-        for (const text of lines) {
-          const p = document.createElement('p'); p.textContent = text; history.appendChild(p);
-        }
-        history.className = 'gc-ladder-history'; byId('ladder-box').after(history);
       }
     }
     function restoreChoices() {
@@ -503,14 +557,12 @@
             Number(localStorage.getItem('gc_qseed_' + number)) !== state.bonusSeed) {
           GC.injectBonusQuestions(number,'bonus-q-' + number);
         }
-        needsIndex = indexQuestions();
+        indexQuestions();
         syncCounters();
         restoreFields();
         restoreMatches();
         restoreChoices();
-        for (const [group,q] of questions) {
-          if (state.retry[group] === 'corrected') markCorrection(q);
-        }
+        needsIndex = indexMistakes();
       } finally {
         muted.forEach(([obj,name],i) => { obj[name] = original[i]; });
         GC._combo = combo;

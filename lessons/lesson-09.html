@@ -376,7 +376,8 @@ function buildDetective(){
   const z=document.getElementById('detective-zone');
   detectData.forEach((item,i)=>{
     const d=document.createElement('div');d.id='det-'+i;d.className='bg-gray-50 rounded-2xl p-4';
-    d.innerHTML=`<p class="font-bold text-sm text-gray-800 mb-2">${item.q}</p><div class="grid grid-cols-2 gap-2">${item.opts.map(o=>`<button class="quiz-opt p-2 text-sm" onclick="detectAns(${i},this,'${o}')">${o}</button>`).join('')}</div><div id="det-fb-${i}" class="hidden mt-2 rounded-xl p-2 text-sm"></div>`;
+    d.innerHTML=`<p class="font-bold text-sm text-gray-800 mb-2">${item.q}</p><div class="grid grid-cols-2 gap-2">${item.opts.map(o=>`<button class="quiz-opt p-2 text-sm" data-ok="${o === item.ans ? 1 : 0}" onclick="detectAns(${i},this,'${o}')">${o}</button>`).join('')}</div><div id="det-fb-${i}" class="hidden mt-2 rounded-xl p-2 text-sm"></div>`;
+    d.querySelector('.grid').dataset.retryContext=document.getElementById('q-detect').dataset.retryContext;
     z.appendChild(d);
   });
 }
@@ -388,7 +389,7 @@ function detectAns(i,el,ans){
   if(!ok)row.querySelectorAll('.quiz-opt').forEach(b=>{if(b.textContent===detectData[i].ans)b.classList.add('correct');});
   const fb=document.getElementById('det-fb-'+i);fb.className='mt-2 rounded-xl p-2 text-sm '+(ok?'bg-green-50 text-green-800':'bg-red-50 text-red-800');fb.textContent=ok?'✅ נכון!':'❌ '+detectData[i].ans;fb.classList.remove('hidden');
   detectDone++;
-  if(detectDone===3){document.getElementById('detective-done').classList.remove('hidden');document.getElementById('q-detect-wrap').classList.add('show');addLv(5);mascotSay('3/3! חוקר מרחוק מקצועי','🔍');}
+  if(detectDone===3){document.getElementById('detective-done').classList.remove('hidden');document.getElementById('q-detect-wrap').classList.add('show');addLv(5);mascotSay('סיימתם את ניתוח התמונה!','🔍');}
 }
 
 // Store the drawing as normalized strokes, not an image or the undo buffer.

@@ -508,13 +508,80 @@ GC.LESSON_GOALS = {
     14: 75, 15: 55, 16: 55, 17: 55,
   }
 };
-GC.canRetryLesson = function(track, n, row = GC.getLessonRecord(track,n)) {
-  const goal = GC.LESSON_GOALS[track]?.[n];
+// Completion and an unresolved mistake determine access. A leaf target only
+// controls the offer of points, never whether a student can practise.
+GC.scoredQuestion = group => /^(ansQ|pickQ|pickSc):/.test(group) && !/^ansQ:q-code[12]$/.test(group);
+GC.retryGroups = function(row) {
+  if (row?.done !== true) return [];
+  return Object.keys(row.retry || {}).filter(group =>
+    row.retry[group] === 'missed' && row.choices?.[group] &&
+    (GC.scoredQuestion(group) || /^(ladderGuess|ratioAns|countAns|placeAns|placeBet|cmpAns|symAns|detectAns|hallAns):/.test(group)));
+};
+// One-time compatibility for the home page. Up to 8b20242e, the passport
+// saved the selected option for these activities but did not flag mistakes.
+// Frozen identifiers are the choice() signatures of the old incorrect options
+// (onclick + '|' + textContent). No question text or student data is stored.
+// The lesson rechecks each selection against its current content on opening.
+// New records use the live lesson's keys and never need this table updated.
+function legacyPracticeMiss(track,n,row) {
+  if (row?.done !== true || row.practiceIndexed || !row.choices) return false;
+  const previous = {
+    'elementary:1': {
+      'countAns:cnt1': ['1ov8gmu','fntql3'],
+      'countAns:cnt2': ['1jff86v','pxjp6m'],
+      'ladderGuess:0': ['1n932zy','1r54oh0'],
+      'ladderGuess:1': ['1xb3gz5','o3678h'],
+      'ladderGuess:2': ['18sap3m','1afg0pk'],
+      'ladderGuess:3': ['1apn2c1','1pz8qkq'],
+      'ladderGuess:4': ['16fgmgz','mkithp'],
+      'ladderGuess:5': ['1tdkv0g','1ywhafp'],
+      'ladderGuess:6': ['1nt78nk','yexf5'],
+      'placeAns:pl1': ['1rqmcck','pfcjgz'],
+      'placeAns:pl2': ['1k9hrwe','7k5dy9'],
+      'placeAns:pl3': ['j3wfdm'],
+      'ratioAns:1': ['swxabk','znhbxn'],
+      'ratioAns:2': ['5j1sjz','7us7yo'],
+      'ratioAns:3': ['dfbpfo','t6ww0j'],
+      'ratioAns:4': ['79tqr1','t6ww0j'],
+      'ratioAns:5': ['1baezk5','izts0'],
+      'ratioAns:6': ['s0g402','swxabk'],
+    },
+    'middle:1': {
+      'cmpAns:0': ['9sh5zx'],
+      'cmpAns:1': ['1058hil'],
+      'cmpAns:2': ['5ri8j7'],
+      'cmpAns:3': ['682r03'],
+      'cmpAns:4': ['jb0khl'],
+      'cmpAns:5': ['o5wb21'],
+      'placeBet:b1': ['12ahu3s','1js2rjj'],
+      'placeBet:b2': ['cothr0','svqwyk'],
+    },
+    'middle:3': {
+      'symAns:0': ['1fqe7kz','1sscgcl','xluhbn'],
+      'symAns:1': ['17xddb4','r0m0pa'],
+      'symAns:2': ['11vr1j3','1jwlfr9'],
+    },
+    'middle:9': {
+      'detectAns:0': ['1h4ihbl','1ng271r','t7y529'],
+      'detectAns:1': ['1v2fk5u','lymzwm','qnyane'],
+      'detectAns:2': ['1ntxivf','1ujxgcx','w9nbj3'],
+    },
+    'middle:12': {
+      'hallAns:0': ['11mm5io'],
+      'hallAns:1': ['1xoo7fo'],
+      'hallAns:2': ['12vjcu6'],
+      'hallAns:3': ['16unxva'],
+    },
+  }[track + ':' + n];
+  return previous && Object.keys(previous).some(group =>
+    !row.retry?.[group] && previous[group].includes(row.choices[group]));
+}
+GC.retryLabel = function(track, n, row = GC.getLessonRecord(track,n)) {
+  const missed = GC.retryGroups(row);
+  if (!missed.length) return legacyPracticeMiss(track,n,row) ? 'לתקן תשובות' : '';
   const score = Number(localStorage.getItem('ls' + n) || 0);
-  return row?.done === true && score >= 0 && score < goal &&
-    Object.keys(row.retry || {}).some(group =>
-      row.retry[group] === 'missed' && row.choices?.[group] &&
-      /^(ansQ|pickQ|pickSc):/.test(group));
+  const earns = score >= 0 && score < GC.LESSON_GOALS[track]?.[n] && missed.some(GC.scoredQuestion);
+  return earns ? 'לשפר' : 'לתקן תשובות';
 };
 
 // Keys follow the actual lesson URL. Some elementary accounts still carry a
