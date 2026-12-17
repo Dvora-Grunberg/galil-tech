@@ -783,6 +783,21 @@ def L_comic(prs, T, d, deck):
     return s
 
 
+def L_canvas(prs, T, d, deck):
+    """Full-bleed original illustration, Hebrew text placed straight on it (no boxes, no emoji).
+    d: img, texts=[dict(t=, x=, y=, w=, h=, size=, color=hex, bold=, align='r'|'c'|'l', step=0)], step>0 appears on click."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    image(s, d['img'], 0, 0, W, H)
+    steps = {}
+    for t in d['texts']:
+        tb = text(s, t['x'], t['y'], t['w'], t.get('h', 60), t['t'], t.get('size', T['body']),
+                  t.get('color', T['ink']), bold=t.get('bold', False), align=t.get('align', 'r'), anchor='t')
+        steps.setdefault(t.get('step', 0), []).append(tb)
+    if len(steps) > 1:
+        appear_on_click(s, [steps[k] for k in sorted(steps) if k > 0])
+    return s
+
+
 def L_fact(prs, T, d, deck):
     """'הידעת?' – one surprising, verified fact (source in the notes). Optional guess first: the answer
     appears on click. Bright on purpose: it is the slide that wakes the class up."""
