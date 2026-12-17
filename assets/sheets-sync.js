@@ -14,7 +14,7 @@
     if (!id) return null;
     const payload = {
       token: cfg().token,
-      track: 'middle', // המסלול הזה (הראשי/חטיבה) — ראה docs/data-schema.md, "היררכיית ריבוי-מסלולים"
+      track: id.track || 'middle', // שומרים על המסלול של הרשומה הקיימת; ברירת המחדל תואמת לגרסה הקודמת
       school_id: id.school || '',
       class_id: id.className || '',
       group_name: '',
@@ -72,6 +72,55 @@
   // per-lesson leaves = מקסימום בין המקומי לזה שבגיליון (אף פעם לא נסוג אחורה, גם אם
   // המכשיר הזה "מפגר" אחרי מכשיר אחר של אותו תלמיד/זוג). passport1/achievements
   // מאומצים מהגיליון רק אם המקומי עדיין ריק — כדי לא לדרוס עריכות טריות מהמכשיר הזה.
+  // זיהוי לפי שם וקוד: משתמשים בשאילתה הקיימת לפי code בלבד, בלי למשוך כיתות שלמות.
+  // בית הספר והכיתה נשארים חלק ממפתח הרשומה בשרת.
+  const normalizeName = (name) => String(name || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('he');
+  GC_SYNC.sameStudentName = (a, b) => normalizeName(a) === normalizeName(b);
+  GC_SYNC.rowsForCode = function (code) {
+    const c = cfg();
+    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, error: 'sync disabled' });
+    const url = c.url + '?token=' + encodeURIComponent(c.token) + '&code=' + encodeURIComponent(code);
+    return fetch(url).then((r) => r.json()).then((resp) => {
+      if (!resp || !resp.ok || !Array.isArray(resp.rows)) return { ok: false, error: 'lookup failed' };
+      return resp;
+    }).catch((err) => ({ ok: false, error: String(err) }));
+  };
+  // רישום מפורש בלבד. לא משנים את המפתח של תלמיד קיים ולא שולחים התקדמות אורח.
+  GC_SYNC.registerStudent = function (id) {
+    const c = cfg();
+    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, error: 'sync disabled' });
+    const payload = {
+      token: c.token, track: id.track || 'middle',
+      school_id: id.school, class_id: id.className, student_name: id.name, code: id.code,
+      group_name: '', passport1: '{}', achievements: '{}', unlocked_through: 1, leaves_spent: 0
+    };
+    for (let i = 1; i <= 17; i++) payload['ls' + i] = 0;
+    return fetch(c.url, { method: 'POST', body: JSON.stringify(payload) })
+      .then((r) => r.json()).catch((err) => ({ ok: false, error: String(err) }));
+  };
+
+  GC_SYNC.mergeStudentRow = function (row) {
+    for (let i = 1; i <= 17; i++) {
+      const key = 'ls' + i;
+      const local = parseInt(localStorage.getItem(key) || '0');
+      const remote = parseInt(row[key] || 0);
+      if (remote > local) localStorage.setItem(key, remote);
+    }
+    const localSpent = parseInt(localStorage.getItem('leaves_spent') || '0');
+    const remoteSpent = parseInt(row.leaves_spent || 0);
+    if (remoteSpent > localSpent) localStorage.setItem('leaves_spent', remoteSpent);
+    const localUnlocked = parseInt(localStorage.getItem('gc_unlocked_through') || '1');
+    const remoteUnlocked = parseInt(row.unlocked_through || 1);
+    if (remoteUnlocked > localUnlocked) localStorage.setItem('gc_unlocked_through', remoteUnlocked);
+    const localPassport = localStorage.getItem('passport1');
+    if ((!localPassport || localPassport === '{}') && row.passport1 && row.passport1 !== '{}') {
+      localStorage.setItem('passport1', row.passport1);
+    }
+    const localAch = localStorage.getItem('gc_achievements');
+    if ((!localAch || localAch === '{}') && row.achievements && row.achievements !== '{}') {
+      localStorage.setItem('gc_achievements', row.achievements);
+    }
+  };
   GC_SYNC.pullMine = function () {
     const c = cfg();
     if (!c.enabled || !c.url) return Promise.resolve({ skipped: true, reason: 'sync disabled' });
@@ -80,30 +129,14 @@
     const url = c.url + '?token=' + encodeURIComponent(c.token) +
       '&school=' + encodeURIComponent(id.school || '') +
       '&class=' + encodeURIComponent(id.className || '') +
-      '&code=' + encodeURIComponent(id.code || '');
+      '&code=' + encodeURIComponent(id.code || '') +
+      (id.track ? '&track=' + encodeURIComponent(id.track) : '');
     return fetch(url).then((r) => r.json()).then((resp) => {
       if (!resp.ok || !resp.rows || !resp.rows.length) return resp;
-      const row = resp.rows[0];
-      for (let i = 1; i <= 17; i++) {
-        const key = 'ls' + i;
-        const local = parseInt(localStorage.getItem(key) || '0');
-        const remote = parseInt(row[key] || 0);
-        if (remote > local) localStorage.setItem(key, remote);
-      }
-      const localSpent = parseInt(localStorage.getItem('leaves_spent') || '0');
-      const remoteSpent = parseInt(row.leaves_spent || 0);
-      if (remoteSpent > localSpent) localStorage.setItem('leaves_spent', remoteSpent);
-      const localUnlocked = parseInt(localStorage.getItem('gc_unlocked_through') || '1');
-      const remoteUnlocked = parseInt(row.unlocked_through || 1);
-      if (remoteUnlocked > localUnlocked) localStorage.setItem('gc_unlocked_through', remoteUnlocked);
-      const localPassport = localStorage.getItem('passport1');
-      if ((!localPassport || localPassport === '{}') && row.passport1 && row.passport1 !== '{}') {
-        localStorage.setItem('passport1', row.passport1);
-      }
-      const localAch = localStorage.getItem('gc_achievements');
-      if ((!localAch || localAch === '{}') && row.achievements && row.achievements !== '{}') {
-        localStorage.setItem('gc_achievements', row.achievements);
-      }
+      // אם הסשן השתנה בזמן הבקשה, אין למזג נתונים של חשבון קודם.
+      const current = GC_ID.getIdentity();
+      if (!current || current.code !== id.code || current.school !== id.school || current.className !== id.className || current.track !== id.track) return resp;
+      GC_SYNC.mergeStudentRow(resp.rows[0]);
       return resp;
     }).catch((err) => ({ ok: false, error: String(err) }));
   };

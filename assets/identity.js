@@ -1,7 +1,5 @@
 // assets/identity.js — זיהוי תלמיד/מורה (שלב 9ג, MASTER-WORKFLOW.md)
-// שלב זה הוא localStorage בלבד: אין עדיין חיבור אמיתי ל-Sheets (9ד) ואין אכיפת הרשאות אמיתית.
-// המטרה: לתפוס בית-ספר/כיתה/שם/קוד כדי שיהיו מוכנים כשמתחברים לבק-אנד אמיתי, ולתת לתלמיד "קוד אישי"
-// כמו שתוכנן ב-CLAUDE.md ("ממשק רב-כיתתי" — קוד 4 ספרות, ללא סיסמה).
+// זהות נשמרת מקומית ומסונכרנת מול Sheets. קוד 4 ספרות הוא מזהה לימודי, לא מנגנון אבטחה חזק.
 (function () {
   const GC_ID = (window.GC_ID = {});
   const KEY_STUDENT = 'gc_identity';
@@ -146,91 +144,228 @@
   }
 
   function showStudentModal(prefill) {
+    if (document.getElementById('gc-id-modal')) return;
     prefill = prefill || {};
     const hasRoster = !!(window.GC_ROSTER && GC_ROSTER.schools && GC_ROSTER.schools.length);
-    const selectStyle = 'width:100%;padding:10px;border:2px solid #e5e7eb;border-radius:10px;margin:4px 0 12px;font-size:.9rem;box-sizing:border-box;background:white;';
-    const defaultSchool = hasRoster ? (prefill.school || '') : '';
-    const schoolFieldHtml = hasRoster
-      ? '<select id="gc-id-school" style="' + selectStyle + '">' + schoolOptionsHtml(defaultSchool) + '</select>'
-      : '<input id="gc-id-school" value="' + esc(prefill.school || '') + '" style="width:100%;padding:10px;border:2px solid #e5e7eb;border-radius:10px;margin:4px 0 12px;font-size:.9rem;box-sizing:border-box;" placeholder="למשל: מעלה">';
-    const classFieldHtml = hasRoster
-      ? '<select id="gc-id-class" style="' + selectStyle + '">' + classOptionsHtml(defaultSchool, prefill.className || '') + '</select>'
-      : '<input id="gc-id-class" value="' + esc(prefill.className || '') + '" style="width:100%;padding:10px;border:2px solid #e5e7eb;border-radius:10px;margin:4px 0 12px;font-size:.9rem;box-sizing:border-box;" placeholder="למשל: ח1">';
     const overlay = document.createElement('div');
     overlay.id = 'gc-id-modal';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Heebo,sans-serif;direction:rtl;';
+    const fieldStyle = 'display:block;width:100%;padding:11px 12px;border:2px solid #d1d5db;border-radius:10px;margin:5px 0 16px;font-size:1rem;box-sizing:border-box;background:white;color:#1f2937;';
+    const labelStyle = 'display:block;font-size:.9rem;font-weight:700;color:#374151;';
+    const primaryStyle = 'width:100%;background:#166534;color:white;border:none;padding:12px;border-radius:10px;font-size:1rem;font-weight:800;cursor:pointer;';
+    const linkStyle = 'background:none;border:none;color:#166534;text-decoration:underline;text-underline-offset:3px;font-size:.85rem;font-weight:600;cursor:pointer;padding:7px;';
+    const defaultSchool = prefill.school || '';
+    const schoolField = hasRoster
+      ? '<select id="gc-id-school" required style="' + fieldStyle + '">' + schoolOptionsHtml(defaultSchool) + '</select>'
+      : '<input id="gc-id-school" required value="' + esc(defaultSchool) + '" style="' + fieldStyle + '">';
+    const classField = hasRoster
+      ? '<select id="gc-id-class" required style="' + fieldStyle + '">' + classOptionsHtml(defaultSchool, prefill.className || '') + '</select>'
+      : '<input id="gc-id-class" required value="' + esc(prefill.className || '') + '" style="' + fieldStyle + '">';
     overlay.innerHTML =
-      '<div style="background:white;border-radius:24px;max-width:420px;width:100%;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:90vh;overflow:auto;">' +
-      '<div style="font-size:2rem;text-align:center;margin-bottom:6px;">🌱</div>' +
-      '<h2 style="font-weight:900;font-size:1.3rem;text-align:center;color:#166534;margin-bottom:4px;">ברוכים הבאים לגדלים למחר!</h2>' +
-      '<p style="font-size:.85rem;color:#666;text-align:center;margin-bottom:18px;">כמה פרטים כדי שנזכור אתכם בפעם הבאה (נשמר במחשב הזה בלבד, בשלב זה)</p>' +
-      '<label style="font-size:.8rem;font-weight:700;color:#333;">בית ספר</label>' +
-      schoolFieldHtml +
-      '<label style="font-size:.8rem;font-weight:700;color:#333;">כיתה</label>' +
-      classFieldHtml +
-      '<label style="font-size:.8rem;font-weight:700;color:#333;">שם פרטי (שלכם, או שם פרטי אחד מבני הזוג)</label>' +
-      '<input id="gc-id-name" style="width:100%;padding:10px;border:2px solid #e5e7eb;border-radius:10px;margin:4px 0 12px;font-size:.9rem;box-sizing:border-box;" placeholder="למשל: דנה">' +
-      '<p style="font-size:.72rem;color:#999;margin:-8px 0 12px;">שם פרטי בלבד מספיק — הקוד האישי הוא מה שבאמת מזהה אתכם</p>' +
-      '<div id="gc-id-err" style="display:none;color:#dc2626;font-size:.78rem;margin-bottom:8px;">נא למלא בית ספר, כיתה ושם פרטי לפני שממשיכים</div>' +
-      '<div style="display:flex;gap:8px;margin-bottom:14px;">' +
-      '<button id="gc-id-new" style="flex:1;background:#166534;color:white;border:none;padding:10px;border-radius:10px;font-weight:800;cursor:pointer;">🆕 קבלת קוד חדש</button>' +
-      '<button id="gc-id-existing-toggle" style="flex:1;background:#f3f4f6;color:#333;border:none;padding:10px;border-radius:10px;font-weight:800;cursor:pointer;">🔑 יש לי כבר קוד</button>' +
+      '<div role="dialog" aria-modal="true" aria-labelledby="gc-id-title" style="background:white;border-radius:24px;max-width:410px;width:100%;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:90vh;overflow:auto;box-sizing:border-box;">' +
+      '<div style="font-size:2rem;text-align:center;margin-bottom:6px;" aria-hidden="true">🌱</div>' +
+      '<h2 id="gc-id-title" style="font-weight:900;font-size:1.4rem;text-align:center;color:#166534;margin:0 0 8px;">גדלים למחר</h2>' +
+      '<p id="gc-id-subtitle" style="font-size:.95rem;color:#4b5563;text-align:center;margin:0 0 22px;">כניסה ללומדה</p>' +
+      '<form id="gc-id-form">' +
+      '<div id="gc-id-fields">' +
+      '<label for="gc-id-name" style="' + labelStyle + '">שם פרטי</label>' +
+      '<input id="gc-id-name" required autocomplete="given-name" value="' + esc(prefill.name || '') + '" style="' + fieldStyle + '" placeholder="השם שנרשמתם איתו">' +
+      '<div id="gc-id-code-wrap">' +
+      '<label for="gc-id-existing-code" style="' + labelStyle + '">קוד אישי</label>' +
+      '<input id="gc-id-existing-code" required type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" dir="ltr" style="' + fieldStyle + 'text-align:center;letter-spacing:.35em;" placeholder="4 ספרות">' +
       '</div>' +
-      '<div id="gc-id-existing-wrap" style="display:none;margin-bottom:10px;">' +
-      '<input id="gc-id-existing-code" maxlength="4" style="width:100%;padding:10px;border:2px solid #e5e7eb;border-radius:10px;font-size:1.2rem;text-align:center;letter-spacing:6px;box-sizing:border-box;" placeholder="1234">' +
-      '<button id="gc-id-existing-go" style="width:100%;margin-top:8px;background:#166534;color:white;border:none;padding:10px;border-radius:10px;font-weight:800;cursor:pointer;">המשך/י</button>' +
+      '<div id="gc-id-school-wrap" hidden>' +
+      '<label for="gc-id-school" style="' + labelStyle + '">בית ספר</label>' + schoolField +
+      '<label for="gc-id-class" style="' + labelStyle + '">כיתה</label>' + classField +
+      '</div></div>' +
+      '<div id="gc-id-err" role="alert" hidden style="color:#b91c1c;font-size:.85rem;line-height:1.5;margin-bottom:12px;"></div>' +
+      '<button id="gc-id-submit" type="submit" style="' + primaryStyle + '">כניסה</button>' +
+      '</form>' +
+      '<div id="gc-id-links" style="text-align:center;margin-top:10px;">' +
+      '<button id="gc-id-forgot" type="button" style="' + linkStyle + '">שכחתם את הקוד?</button>' +
+      '<div style="border-top:1px solid #e5e7eb;margin-top:7px;padding-top:11px;font-size:.85rem;color:#4b5563;">' +
+      'עוד לא נרשמתם? <button id="gc-id-register" type="button" style="' + linkStyle + '">רישום בפעם הראשונה</button></div>' +
       '</div>' +
-      '<button id="gc-id-skip" style="width:100%;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;color:#555;font-size:.8rem;font-weight:700;cursor:pointer;padding:9px;">⏭ אין זמן עכשיו — דלג/י והתחל/י ישר (אפשר למלא בפעם הבאה)</button>' +
+      '<div id="gc-id-help" hidden style="text-align:center;color:#374151;font-size:.95rem;line-height:1.7;">' +
+      '<p>פנו למדריך או למדריכה ובקשו את הקוד האישי שלכם. אפשר למצוא אותו ברשימת התלמידים של הכיתה.</p>' +
+      '<p>אל תירשמו שוב, כדי שלא תאבדו את ההתקדמות שכבר צברתם.</p></div>' +
+      '<div id="gc-id-confirm" hidden style="text-align:center;color:#374151;">' +
+      '<p>זה הקוד האישי שלכם. רשמו אותו או צלמו את המסך.</p>' +
+      '<div id="gc-id-confirm-code" dir="ltr" style="font-size:2.4rem;font-weight:900;letter-spacing:.2em;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;border-radius:12px;padding:16px;margin:16px 0;"></div>' +
+      '<button id="gc-id-confirm-go" type="button" style="' + primaryStyle + '">שמרתי את הקוד, כניסה ללומדה</button></div>' +
+      '<button id="gc-id-back" type="button" hidden style="' + linkStyle + 'width:100%;margin-top:12px;">חזרה לכניסה</button>' +
+      '<button id="gc-id-skip" type="button" style="display:block;margin:14px auto 0;background:none;border:0;color:#64748b;text-decoration:underline;font-size:.8rem;cursor:pointer;padding:7px;">המשך ללא הזדהות</button>' +
       '</div>';
     document.body.appendChild(overlay);
 
-    if (hasRoster) {
-      document.getElementById('gc-id-school').addEventListener('change', function () {
-        document.getElementById('gc-id-class').innerHTML = classOptionsHtml(this.value, '');
-      });
+    const el = (id) => overlay.querySelector('#gc-id-' + id);
+    const form = el('form'), name = el('name'), code = el('existing-code');
+    const school = el('school'), className = el('class'), submit = el('submit');
+    let mode = 'login', busy = false, needsClass = false, registeredId = null, pendingId = null;
+
+    // hidden attribute must remain effective even when a field has display:block inline.
+    function show(element, visible) { element.hidden = !visible; element.style.display = visible ? '' : 'none'; }
+    function error(message) {
+      el('err').textContent = message || '';
+      show(el('err'), !!message);
+    }
+    function refreshClassFields() {
+      const wantClass = mode === 'register' || (mode === 'login' && needsClass);
+      show(el('school-wrap'), wantClass);
+      school.disabled = !wantClass || busy;
+      className.disabled = !wantClass || busy;
+    }
+    function setBusy(value) {
+      busy = value;
+      form.setAttribute('aria-busy', String(value));
+      for (const control of overlay.querySelectorAll('button, input, select')) control.disabled = value;
+      code.disabled = value || mode !== 'login';
+      refreshClassFields();
+      submit.textContent = value ? 'רגע, בודקים…' : mode === 'register' ? 'הרשמה וקבלת קוד' : 'כניסה';
+      submit.style.opacity = value ? '.65' : '1';
+      if (!value && mode === 'confirm') el('confirm-go').focus();
+    }
+    function setMode(next) {
+      mode = next;
+      needsClass = false;
+      error('');
+      show(form, next === 'login' || next === 'register');
+      show(el('code-wrap'), next === 'login');
+      code.disabled = next !== 'login';
+      show(el('links'), next === 'login');
+      show(el('help'), next === 'help');
+      show(el('confirm'), next === 'confirm');
+      show(el('back'), next === 'register' || next === 'help');
+      show(el('skip'), next === 'login');
+      el('subtitle').textContent = {
+        login: 'כניסה ללומדה', register: 'רישום בפעם הראשונה',
+        help: 'שחזור הקוד האישי', confirm: 'נרשמתם בהצלחה!'
+      }[next];
+      name.placeholder = next === 'register' ? 'למשל: דנה' : 'השם שנרשמתם איתו';
+      submit.textContent = next === 'register' ? 'הרשמה וקבלת קוד' : 'כניסה';
+      refreshClassFields();
+      if (next === 'login' || next === 'register') name.focus();
+      else if (next === 'help') el('back').focus();
+      else el('confirm-go').focus();
     }
 
-    function fields() {
-      return {
-        school: document.getElementById('gc-id-school').value.trim(),
-        className: document.getElementById('gc-id-class').value.trim(),
-        name: document.getElementById('gc-id-name').value.trim(),
-      };
-    }
-    function valid(f) {
-      if (!f.school || !f.className || !f.name) {
-        document.getElementById('gc-id-err').style.display = 'block';
-        return false;
-      }
-      return true;
-    }
-    function finish(code) {
-      const f = fields();
-      if (!valid(f)) return false;
-      GC_ID.setIdentity({ school: f.school, className: f.className, name: f.name, code: code, savedAt: Date.now() });
-      overlay.remove();
-      renderBadge();
-      return true;
-    }
+    if (hasRoster) school.addEventListener('change', function () {
+      className.innerHTML = classOptionsHtml(this.value, '');
+    });
+    code.addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); });
+    name.addEventListener('input', function () {
+      if (needsClass) { needsClass = false; refreshClassFields(); }
+      error('');
+    });
+    code.addEventListener('input', function () {
+      if (needsClass) { needsClass = false; refreshClassFields(); }
+      error('');
+    });
 
-    document.getElementById('gc-id-new').onclick = function () {
-      const code = rand4();
-      if (finish(code)) {
-        alert('הקוד האישי שלכם הוא: ' + code + '\nתזכרו אותו / תצלמו את המסך!\n(בשלב זה הקוד הוא לזיהוי בלבד — עדיין לא משחזר נתונים במחשב אחר, זה יגיע בהמשך)');
+    function startSession(id, row) {
+      // במחשבים משותפים אסור להכניס עלים או דרכונים של אורחים לחשבון אחר.
+      GC_ID.wipeLocalProgress();
+      if (row) GC_SYNC.mergeStudentRow(row);
+      GC_ID.setIdentity(Object.assign({}, id, { savedAt: Date.now() }));
+      sessionStorage.removeItem('gc_id_skipped');
+      // גם דפי שיעור ישירים נבנו לפני ההזדהות. רענון מעדכן אותם עם הזהות והנתונים ששוחזרו.
+      location.reload();
+    }
+    function chooseCode() {
+      // קוד 4 ספרות נשאר תואם לקודים הקיימים; אקראיות טובה יותר במידת האפשר.
+      if (window.crypto && crypto.getRandomValues) {
+        return String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
       }
-    };
-    document.getElementById('gc-id-existing-toggle').onclick = function () {
-      document.getElementById('gc-id-existing-wrap').style.display = 'block';
-    };
-    document.getElementById('gc-id-existing-go').onclick = function () {
-      const code = document.getElementById('gc-id-existing-code').value.trim();
-      if (!/^\d{4}$/.test(code)) { alert('קוד צריך להיות 4 ספרות'); return; }
-      finish(code);
-    };
-    document.getElementById('gc-id-skip').onclick = function () {
+      return rand4();
+    }
+    function validRow(row) {
+      return row && row.school_id && row.class_id && /^\d{4}$/.test(String(row.code)) && row.student_name;
+    }
+    function identityFromRow(row) {
+      return { school: String(row.school_id), className: String(row.class_id), name: String(row.student_name),
+        code: String(row.code), track: row.track || 'middle' };
+    }
+    function sameRegistration(a, b) {
+      return a && b && a.school === b.school && a.className === b.className && GC_SYNC.sameStudentName(a.name, b.name);
+    }
+    const connectionError = 'לא הצלחנו להתחבר כרגע. בדקו את החיבור לאינטרנט ונסו שוב.';
+
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (busy || (mode !== 'login' && mode !== 'register')) return;
+      const studentName = name.value.trim();
+      const studentCode = code.value.trim();
+      const selectedSchool = school.value.trim(), selectedClass = className.value.trim();
+      if (!studentName) { error('יש למלא שם פרטי.'); name.focus(); return; }
+      if (mode === 'login' && !/^\d{4}$/.test(studentCode)) { error('הקוד האישי מורכב מ-4 ספרות.'); code.focus(); return; }
+      if ((mode === 'register' || needsClass) && (!selectedSchool || !selectedClass)) {
+        error('יש לבחור בית ספר וכיתה.'); return;
+      }
+      if (!window.GC_SYNC || !GC_SYNC.rowsForCode) { error(connectionError); return; }
+      error('');
+      setBusy(true);
+      try {
+        if (mode === 'login') {
+          const response = await GC_SYNC.rowsForCode(studentCode);
+          if (!response.ok) { error(connectionError); return; }
+          let matches = response.rows.filter((r) => validRow(r) && String(r.code) === studentCode && GC_SYNC.sameStudentName(r.student_name, studentName));
+          if (needsClass) matches = matches.filter((r) => String(r.school_id) === selectedSchool && String(r.class_id) === selectedClass);
+          if (matches.length === 1) {
+            startSession(identityFromRow(matches[0]), matches[0]);
+          } else if (matches.length > 1 && !needsClass) {
+            needsClass = true;
+            error('מצאנו יותר מחשבון אחד עם אותם פרטים. יש לבחור בית ספר וכיתה.');
+          } else if (matches.length > 1) {
+            error('לא ניתן לזהות חשבון יחיד. פנו למדריך או למדריכה לקבלת עזרה.');
+          } else {
+            error('לא נמצא חשבון עם הפרטים האלה. בדקו שהשם והקוד זהים לאלה שאיתם נרשמתם.');
+          }
+          return;
+        }
+
+        const id = { school: selectedSchool, className: selectedClass, name: studentName, track: 'middle' };
+        // אם חיבור נפל אחרי כתיבה, נסיון חוזר לא יוצר מיד קוד נוסף.
+        if (sameRegistration(pendingId, id)) id.code = pendingId.code;
+        else pendingId = null;
+        let available = false;
+        for (let i = 0; i < 8; i++) {
+          id.code = id.code || chooseCode();
+          const response = await GC_SYNC.rowsForCode(id.code);
+          if (!response.ok) { error(connectionError); return; }
+          if (!response.rows.length) { available = true; break; }
+          if (pendingId && response.rows.length === 1 && validRow(response.rows[0]) &&
+              sameRegistration(identityFromRow(response.rows[0]), id)) {
+            registeredId = identityFromRow(response.rows[0]);
+            el('confirm-code').textContent = registeredId.code;
+            setMode('confirm');
+            return;
+          }
+          id.code = null;
+          pendingId = null;
+        }
+        if (!available) { error('לא הצלחנו למצוא קוד פנוי. נסו שוב.'); return; }
+        pendingId = Object.assign({}, id);
+        const response = await GC_SYNC.registerStudent(id);
+        if (!response || !response.ok) { error(connectionError); return; }
+        registeredId = id;
+        el('confirm-code').textContent = id.code;
+        setMode('confirm');
+      } catch (e) {
+        error(connectionError);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    el('register').onclick = () => setMode('register');
+    el('forgot').onclick = () => setMode('help');
+    el('back').onclick = () => setMode('login');
+    el('confirm-go').onclick = () => { if (registeredId) startSession(registeredId); };
+    el('skip').onclick = function () {
       sessionStorage.setItem('gc_id_skipped', '1');
       overlay.remove();
     };
+    setMode('login');
   }
 
   GC_ID.ensureStudentIdentity = function () {
