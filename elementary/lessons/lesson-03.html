@@ -108,8 +108,8 @@
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5" id="needs">
       <div class="need-card p-3 text-center" onclick="openNeed(this)"><span class="text-4xl block">☀️</span><b>אור</b><p class="need-why text-xs text-gray-600 mt-1">בלי אור הצמח לא יכול להכין אוכל.</p></div>
       <div class="need-card p-3 text-center" onclick="openNeed(this)"><span class="text-4xl block">💧</span><b>מים</b><p class="need-why text-xs text-gray-600 mt-1">השורשים שותים, והמים עולים עד העלים.</p></div>
-      <div class="need-card p-3 text-center" onclick="openNeed(this)"><span class="text-4xl block">💨</span><b>אוויר</b><p class="need-why text-xs text-gray-600 mt-1">העלים «נושמים» אוויר דרך חורים קטנטנים.</p></div>
-      <div class="need-card p-3 text-center" onclick="openNeed(this)"><span class="text-4xl block">🌿</span><b>דשן</b><p class="need-why text-xs text-gray-600 mt-1">כמו ויטמינים לצמח. מגיע עם המים.</p></div>
+      <div class="need-card p-3 text-center" onclick="openNeed(this)"><span class="text-4xl block">💨</span><b>פד״ח</b><p class="need-why text-xs text-gray-600 mt-1">פחמן דו־חמצני: גז שיש באוויר. העלים קולטים אותו דרך חורים קטנטנים.</p></div>
+      <div class="need-card p-3 text-center" onclick="openNeed(this)"><span class="text-4xl block">🌿</span><b>דשן</b><p class="need-why text-xs text-gray-600 mt-1">מינרלים, כמו ויטמינים לצמח. מגיעים עם המים. (את האוכל הצמח מכין בעצמו!)</p></div>
     </div>
 
     <div id="nd1-wrap" class="reveal bg-white border-2 border-gray-100 rounded-2xl p-5 mb-4">
@@ -127,7 +127,7 @@
       <div class="grid gap-3" id="nd2">
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'nd2')">📱 שנינו צריכים טלפון</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'nd2')">🛏️ שנינו ישנים במיטה</div>
-        <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,true,'nd2')" data-correct="true">💧💨 שנינו צריכים מים ואוויר</div>
+        <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,true,'nd2')" data-correct="true">💧💨 שנינו צריכים מים וגז מהאוויר</div>
       </div>
       <div id="fb-nd2" class="hidden mt-3 rounded-xl p-4 text-sm"></div>
     </div>
@@ -149,12 +149,12 @@
     </div>
 
     <div class="bg-green-50 border-2 border-green-200 rounded-2xl p-5 mb-5">
-      <p class="text-gray-800 leading-relaxed">צמח לא צריך צלחת ומזלג. הוא <b>מכין לעצמו אוכל</b>, בתוך <b>העלים</b> שלו, מ<b>אור השמש</b>, מ<b>מים</b> ומ<b>אוויר</b>.</p>
+      <p class="text-gray-800 leading-relaxed">צמח לא צריך צלחת ומזלג. הוא <b>מכין לעצמו אוכל</b>, בתוך <b>העלים</b> שלו, מ<b>אור השמש</b>, מ<b>מים</b> ומ<b>פד״ח</b>, גז שיש באוויר.</p>
       <p class="text-gray-800 leading-relaxed mt-2">האוכל שהוא מכין הוא <b>סוכר</b>. ממנו הצמח גדל.</p>
     </div>
 
     <div class="bg-sky-50 rounded-2xl p-3 mb-5">
-      <svg viewBox="0 0 320 230" class="w-full max-w-md mx-auto block" role="img" aria-label="תרשים: אור מהשמש, מים מהשורשים ואוויר נכנסים אל העלה, ויוצא ממנו סוכר, האוכל של הצמח">
+      <svg viewBox="0 0 320 230" class="w-full max-w-md mx-auto block" role="img" aria-label="תרשים: אור מהשמש, מים מהשורשים ופחמן דו־חמצני נכנסים אל העלה, ויוצא ממנו סוכר, האוכל של הצמח">
         <!-- גבעול (קודם, כדי שזרימת המים תיראה לידו ולא תתחבא מאחוריו) -->
         <line x1="160" y1="132" x2="160" y2="200" stroke="#15803d" stroke-width="5"/>
         <!-- זרימות אל העלה -->
@@ -172,7 +172,7 @@
         <g font-family="Heebo,sans-serif" font-weight="700" text-anchor="middle">
           <text x="276" y="36" font-size="26">☀️</text><text x="276" y="62" font-size="12" fill="#b45309">אור</text>
           <text x="196" y="218" font-size="12" fill="#fff">💧 מים מהשורש</text>
-          <text x="30" y="104" font-size="24">💨</text><text x="30" y="126" font-size="12" fill="#475569">אוויר</text>
+          <text x="30" y="104" font-size="24">💨</text><text x="30" y="126" font-size="12" fill="#475569">פד״ח</text>
           <text x="72" y="196" font-size="24">🍬</text><text x="72" y="218" font-size="12" fill="#be185d">סוכר!</text>
         </g>
       </svg>
@@ -190,7 +190,7 @@
 
     <div id="ps-name" class="reveal bg-lime-50 border-2 border-lime-300 rounded-2xl p-5">
       <p class="font-black text-lg text-lime-900 mb-1">🏷️ יש לזה שם!</p>
-      <p class="text-gray-800">לבישול הזה, שבו הצמח מכין סוכר מאור, מים ואוויר, קוראים <b class="text-lime-800 text-xl">פוטוסינתזה</b>.</p>
+      <p class="text-gray-800">לבישול הזה, שבו הצמח מכין סוכר מאור, מים ופד״ח, קוראים <b class="text-lime-800 text-xl">פוטוסינתזה</b>.</p>
       <p class="text-xs text-gray-500 mt-2">פוטו = אור. כמו «פוטו» במצלמה 📷</p>
     </div>
   </div>
@@ -213,7 +213,7 @@
     <!-- בנק (מעורבב ב-init) -->
     <div class="flex flex-wrap justify-center gap-3 mb-6" id="ps-bank">
       <div class="drag-item px-4 py-3 font-bold" draggable="true" data-val="water">💧 מים</div>
-      <div class="drag-item px-4 py-3 font-bold text-center" draggable="true" data-val="oxygen">🫧 חמצן<span class="block text-xs font-normal text-gray-500">האוויר שאנחנו נושמים</span></div>
+      <div class="drag-item px-4 py-3 font-bold text-center" draggable="true" data-val="oxygen">🫧 חמצן<span class="block text-xs font-normal text-gray-500">הגז שאנחנו נושמים</span></div>
       <div class="drag-item px-4 py-3 font-bold" draggable="true" data-val="pizza">🍕 פיצה</div>
       <div class="drag-item px-4 py-3 font-bold" draggable="true" data-val="stone">🪨 אבנים</div>
     </div>
@@ -226,7 +226,7 @@
           <span class="font-black text-gray-400">+</span>
           <div class="drop-zone h-16 w-28 p-1 bg-white" data-correct="water" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="dropPs(event,this)"><span class="text-gray-300 text-2xl font-black">?</span></div>
           <span class="font-black text-gray-400">+</span>
-          <div class="bg-white rounded-xl px-3 py-3 font-bold">💨 אוויר</div>
+          <div class="bg-white rounded-xl px-3 py-3 font-bold">💨 פד״ח</div>
         </div>
       </div>
       <div class="bg-pink-50 border-2 border-pink-200 rounded-2xl p-4">
@@ -241,7 +241,8 @@
 
     <div id="ps-done" class="hidden bg-lime-50 border-2 border-lime-300 rounded-2xl p-5 text-center">
       <p class="font-black text-xl text-lime-800 mb-1">🎉 התרשים שלם!</p>
-      <p class="text-gray-700">הצמח מכין סוכר לעצמו, ו<b>משחרר חמצן</b>, האוויר שאנחנו נושמים. הצמחים עוזרים לנו לנשום! 🫁</p>
+      <p class="text-gray-700">הצמח מכין סוכר לעצמו, ו<b>משחרר חמצן</b>, הגז שאנחנו נושמים. הצמחים עוזרים לנו לנשום! 🫁</p>
+      <p class="text-gray-700 mt-2">הצמח הוא <b>יצרן</b>: מייצר את האוכל של עצמו. אנחנו <b>צרכנים</b>: אוכלים צמחים ובעלי חיים. אנחנו נושפים פד״ח, והצמח קולט אותו – ולהפך! 🔄</p>
     </div>
   </div>
   <div class="flex justify-end">
@@ -429,7 +430,7 @@
         <span class="text-2xl">⭐</span>
         <h3 class="font-black text-amber-900 text-xl">כוכב הצפון</h3>
       </div>
-      <p class="text-sm text-gray-600 mb-2">בסוף השנה יש תערוכה. הצמח צריך אור, מים, אוויר ודשן.</p>
+      <p class="text-sm text-gray-600 mb-2">בסוף השנה יש תערוכה. הצמח צריך אור, מים, פד״ח ודשן.</p>
       <p class="text-gray-800 font-bold text-lg mb-3">איך הפרויקט שלכם יכול לעזור לצמח לקבל את מה שהוא צריך?</p>
       <textarea data-answer-key="l03e_northstar" rows="2" placeholder="הפרויקט שלנו יעזור לצמח כי..." class="w-full border-2 border-amber-200 rounded-xl p-3 outline-none resize-none focus:border-amber-400"></textarea>
     </div>
@@ -437,7 +438,8 @@
     <div class="bg-green-50 rounded-2xl p-5 mb-5">
       <h3 class="font-black text-green-900 mb-3">📚 מה למדנו היום:</h3>
       <ul class="space-y-2 text-sm text-gray-700">
-        <li>🧺 צמח צריך 4 דברים: אור, מים, אוויר ודשן.</li>
+        <li>🧺 צמח צריך 4 דברים: אור, מים, פד״ח (גז מהאוויר) ודשן.</li>
+        <li>🔄 הצמח יצרן, אנחנו צרכנים.</li>
         <li>🍃 הצמח מכין לעצמו אוכל (סוכר) בעלים, ומשחרר חמצן. קוראים לזה פוטוסינתזה.</li>
         <li>💧 Supplant עוזרת לחקלאי להשקות כשהצמח באמת צריך.</li>
         <li>🔍 הצמח «מראה» מה חסר לו: נבול, חיוור, צהוב.</li>
@@ -481,7 +483,7 @@ function openNeed(el) {
   el.classList.add('open');
   const n = document.querySelectorAll('#needs .need-card.open').length;
   document.getElementById('needs-count').textContent = `פתחתם ${n} מתוך 4`;
-  if (n === 4) { GC.reveal('nd1-wrap'); mascotSay('אור, מים, אוויר ודשן! 🌱', '🧺'); }
+  if (n === 4) { GC.reveal('nd1-wrap'); mascotSay('אור, מים, פד״ח ודשן! 🌱', '🧺'); }
 }
 
 // ── גרירה: אותו handler לשני המשחקים, כל אחד עם מונה משלו ──
