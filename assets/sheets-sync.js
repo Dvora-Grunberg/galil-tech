@@ -76,6 +76,12 @@
   // בית הספר והכיתה נשארים חלק ממפתח הרשומה בשרת.
   const normalizeName = (name) => String(name || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('he');
   GC_SYNC.sameStudentName = (a, b) => normalizeName(a) === normalizeName(b);
+  // הכניסה דורשת שם פרטי בלבד. שם מורכב, למשל שני שמות פרטיים, מתקבל גם הוא
+  // אם הוא תחילית שלמה של השם הרשום (לא תחילית של מילה).
+  GC_SYNC.matchesLoginName = function (savedName, enteredName) {
+    const saved = normalizeName(savedName), entered = normalizeName(enteredName);
+    return !!entered && (saved === entered || saved.startsWith(entered + ' '));
+  };
   GC_SYNC.rowsForCode = function (code) {
     const c = cfg();
     if (!c.enabled || !c.url) return Promise.resolve({ ok: false, error: 'sync disabled' });
@@ -95,6 +101,20 @@
       group_name: '', passport1: '{}', achievements: '{}', unlocked_through: 1, leaves_spent: 0
     };
     for (let i = 1; i <= 17; i++) payload['ls' + i] = 0;
+    return fetch(c.url, { method: 'POST', body: JSON.stringify(payload) })
+      .then((r) => r.json()).catch((err) => ({ ok: false, error: String(err) }));
+  };
+
+  // השלמת שם משפחה בחשבון ישן: אותו מפתח בדיוק. ה-upsert הקיים בשרת משמר
+  // את ההתקדמות ואת ה-JSON כשהם לא נשלחים; אין רישום מחדש או יצירת קוד.
+  GC_SYNC.completeStudentName = function (row, fullName) {
+    const c = cfg();
+    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, error: 'sync disabled' });
+    const payload = {
+      token: c.token, track: row.track || 'middle', school_id: row.school_id,
+      class_id: row.class_id, code: String(row.code), student_name: fullName,
+      group_name: row.group_name || ''
+    };
     return fetch(c.url, { method: 'POST', body: JSON.stringify(payload) })
       .then((r) => r.json()).catch((err) => ({ ok: false, error: String(err) }));
   };
@@ -136,7 +156,17 @@
       // אם הסשן השתנה בזמן הבקשה, אין למזג נתונים של חשבון קודם.
       const current = GC_ID.getIdentity();
       if (!current || current.code !== id.code || current.school !== id.school || current.className !== id.className || current.track !== id.track) return resp;
-      GC_SYNC.mergeStudentRow(resp.rows[0]);
+      const row = resp.rows[0];
+      GC_SYNC.mergeStudentRow(row);
+      // במחשב שכבר היה מחובר בשם פרטי בלבד, מאמצים את השם שהושלם בענן
+      // כשהרשומה שייכת לאותו מסלול. כך לא מציגים/שולחים את השם המקוצר שוב.
+      const fullName = String(row.student_name || '').trim();
+      if (fullName && /\s/.test(fullName) &&
+          !/\s/.test(String(current.name || '').trim()) &&
+          GC_SYNC.matchesLoginName(fullName, current.name) &&
+          (row.track || 'middle') === (current.track || 'middle')) {
+        GC_ID.setIdentity(Object.assign({}, current, { name: fullName }));
+      }
       return resp;
     }).catch((err) => ({ ok: false, error: String(err) }));
   };

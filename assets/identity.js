@@ -169,7 +169,11 @@
       '<form id="gc-id-form">' +
       '<div id="gc-id-fields">' +
       '<label for="gc-id-name" style="' + labelStyle + '">שם פרטי</label>' +
-      '<input id="gc-id-name" required autocomplete="given-name" value="' + esc(prefill.name || '') + '" style="' + fieldStyle + '" placeholder="השם שנרשמתם איתו">' +
+      '<input id="gc-id-name" required autocomplete="given-name" value="' + esc(prefill.name || '') + '" style="' + fieldStyle + '" placeholder="למשל: דנה">' +
+      '<div id="gc-id-lastname-wrap" hidden>' +
+      '<label for="gc-id-lastname" style="' + labelStyle + '">שם משפחה</label>' +
+      '<input id="gc-id-lastname" required autocomplete="family-name" style="' + fieldStyle + '" placeholder="למשל: לוי">' +
+      '</div>' +
       '<div id="gc-id-code-wrap">' +
       '<label for="gc-id-existing-code" style="' + labelStyle + '">קוד אישי</label>' +
       '<input id="gc-id-existing-code" required type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" dir="ltr" style="' + fieldStyle + 'text-align:center;letter-spacing:.35em;" placeholder="4 ספרות">' +
@@ -199,9 +203,9 @@
     document.body.appendChild(overlay);
 
     const el = (id) => overlay.querySelector('#gc-id-' + id);
-    const form = el('form'), name = el('name'), code = el('existing-code');
+    const form = el('form'), name = el('name'), lastname = el('lastname'), code = el('existing-code');
     const school = el('school'), className = el('class'), submit = el('submit');
-    let mode = 'login', busy = false, needsClass = false, registeredId = null, pendingId = null;
+    let mode = 'login', busy = false, needsClass = false, registeredId = null, pendingId = null, legacyRow = null;
 
     // hidden attribute must remain effective even when a field has display:block inline.
     function show(element, visible) { element.hidden = !visible; element.style.display = visible ? '' : 'none'; }
@@ -220,31 +224,37 @@
       form.setAttribute('aria-busy', String(value));
       for (const control of overlay.querySelectorAll('button, input, select')) control.disabled = value;
       code.disabled = value || mode !== 'login';
+      lastname.disabled = value || (mode !== 'register' && mode !== 'completeName');
       refreshClassFields();
-      submit.textContent = value ? 'רגע, בודקים…' : mode === 'register' ? 'הרשמה וקבלת קוד' : 'כניסה';
+      submit.textContent = value ? 'רגע, בודקים…' : mode === 'register' ? 'הרשמה וקבלת קוד' : mode === 'completeName' ? 'שמירת השם וכניסה' : 'כניסה';
       submit.style.opacity = value ? '.65' : '1';
       if (!value && mode === 'confirm') el('confirm-go').focus();
+      if (!value && mode === 'completeName') lastname.focus();
     }
     function setMode(next) {
       mode = next;
       needsClass = false;
       error('');
-      show(form, next === 'login' || next === 'register');
+      show(form, next === 'login' || next === 'register' || next === 'completeName');
+      show(el('lastname-wrap'), next === 'register' || next === 'completeName');
+      lastname.disabled = next !== 'register' && next !== 'completeName';
       show(el('code-wrap'), next === 'login');
       code.disabled = next !== 'login';
       show(el('links'), next === 'login');
       show(el('help'), next === 'help');
       show(el('confirm'), next === 'confirm');
-      show(el('back'), next === 'register' || next === 'help');
+      show(el('back'), next === 'register' || next === 'help' || next === 'completeName');
       show(el('skip'), next === 'login');
       el('subtitle').textContent = {
         login: 'כניסה ללומדה', register: 'רישום בפעם הראשונה',
-        help: 'שחזור הקוד האישי', confirm: 'נרשמתם בהצלחה!'
+        help: 'שחזור הקוד האישי', confirm: 'נרשמתם בהצלחה!',
+        completeName: 'עדכון חד-פעמי: השלימו את שמכם המלא'
       }[next];
-      name.placeholder = next === 'register' ? 'למשל: דנה' : 'השם שנרשמתם איתו';
-      submit.textContent = next === 'register' ? 'הרשמה וקבלת קוד' : 'כניסה';
+      name.placeholder = 'למשל: דנה';
+      submit.textContent = next === 'register' ? 'הרשמה וקבלת קוד' : next === 'completeName' ? 'שמירת השם וכניסה' : 'כניסה';
       refreshClassFields();
       if (next === 'login' || next === 'register') name.focus();
+      else if (next === 'completeName') lastname.focus();
       else if (next === 'help') el('back').focus();
       else el('confirm-go').focus();
     }
@@ -253,6 +263,7 @@
       className.innerHTML = classOptionsHtml(this.value, '');
     });
     code.addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); });
+    lastname.addEventListener('input', function () { error(''); });
     name.addEventListener('input', function () {
       if (needsClass) { needsClass = false; refreshClassFields(); }
       error('');
@@ -292,11 +303,14 @@
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
-      if (busy || (mode !== 'login' && mode !== 'register')) return;
-      const studentName = name.value.trim();
+      if (busy || (mode !== 'login' && mode !== 'register' && mode !== 'completeName')) return;
+      const studentName = name.value.trim().replace(/\s+/g, ' ');
+      const familyName = lastname.value.trim().replace(/\s+/g, ' ');
+      const fullName = studentName + ' ' + familyName;
       const studentCode = code.value.trim();
       const selectedSchool = school.value.trim(), selectedClass = className.value.trim();
       if (!studentName) { error('יש למלא שם פרטי.'); name.focus(); return; }
+      if ((mode === 'register' || mode === 'completeName') && !familyName) { error('יש למלא שם משפחה.'); lastname.focus(); return; }
       if (mode === 'login' && !/^\d{4}$/.test(studentCode)) { error('הקוד האישי מורכב מ-4 ספרות.'); code.focus(); return; }
       if ((mode === 'register' || needsClass) && (!selectedSchool || !selectedClass)) {
         error('יש לבחור בית ספר וכיתה.'); return;
@@ -308,10 +322,20 @@
         if (mode === 'login') {
           const response = await GC_SYNC.rowsForCode(studentCode);
           if (!response.ok) { error(connectionError); return; }
-          let matches = response.rows.filter((r) => validRow(r) && String(r.code) === studentCode && GC_SYNC.sameStudentName(r.student_name, studentName));
+          let matches = response.rows.filter((r) => validRow(r) && String(r.code) === studentCode && GC_SYNC.matchesLoginName(r.student_name, studentName));
           if (needsClass) matches = matches.filter((r) => String(r.school_id) === selectedSchool && String(r.class_id) === selectedClass);
           if (matches.length === 1) {
-            startSession(identityFromRow(matches[0]), matches[0]);
+            const row = matches[0];
+            // בחשבונות ישנים נשמר לעיתים שם פרטי בלבד. אי אפשר להסיק את שם
+            // המשפחה ללא מידע מהתלמיד/ה, ולכן נבקש השלמה חד-פעמית לאחר אימות הקוד.
+            if (!/\s/.test(String(row.student_name).trim())) {
+              legacyRow = row;
+              name.value = String(row.student_name).trim();
+              lastname.value = '';
+              setMode('completeName');
+            } else {
+              startSession(identityFromRow(row), row);
+            }
           } else if (matches.length > 1 && !needsClass) {
             needsClass = true;
             error('מצאנו יותר מחשבון אחד עם אותם פרטים. יש לבחור בית ספר וכיתה.');
@@ -323,7 +347,16 @@
           return;
         }
 
-        const id = { school: selectedSchool, className: selectedClass, name: studentName, track: 'middle' };
+        if (mode === 'completeName') {
+          if (!legacyRow) { error('יש לחזור לכניסה ולנסות שוב.'); return; }
+          const response = await GC_SYNC.completeStudentName(legacyRow, fullName);
+          if (!response || !response.ok) { error(connectionError); return; }
+          const updated = Object.assign({}, legacyRow, { student_name: fullName });
+          startSession(identityFromRow(updated), updated);
+          return;
+        }
+
+        const id = { school: selectedSchool, className: selectedClass, name: fullName, track: 'middle' };
         // אם חיבור נפל אחרי כתיבה, נסיון חוזר לא יוצר מיד קוד נוסף.
         if (sameRegistration(pendingId, id)) id.code = pendingId.code;
         else pendingId = null;
@@ -359,7 +392,7 @@
 
     el('register').onclick = () => setMode('register');
     el('forgot').onclick = () => setMode('help');
-    el('back').onclick = () => setMode('login');
+    el('back').onclick = () => { legacyRow = null; lastname.value = ''; setMode('login'); };
     el('confirm-go').onclick = () => { if (registeredId) startSession(registeredId); };
     el('skip').onclick = function () {
       sessionStorage.setItem('gc_id_skipped', '1');
@@ -496,5 +529,6 @@
     return GC_ID.getTeacherIdentity();
   };
 
+  window.addEventListener('gc:identity', renderBadge);
   window.addEventListener('DOMContentLoaded', renderBadge);
 })();
