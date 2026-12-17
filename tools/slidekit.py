@@ -677,7 +677,7 @@ def L_chart(prs, T, d, deck):
     background(s, T['bg'])
     title_bar(s, T, d['title'])
     cd = CategoryChartData()
-    cd.categories = d['x']
+    cd.categories = [nikud_some(c, NIKUD_WORDS) for c in d['x']]
     for name, vals in d['series']:
         cd.add_series(name, vals)
     kind = {'line': XL_CHART_TYPE.LINE_MARKERS, 'bar': XL_CHART_TYPE.COLUMN_CLUSTERED}[d.get('kind', 'line')]
@@ -687,10 +687,13 @@ def L_chart(prs, T, d, deck):
     ch = gf.chart
     ch.font.size = Pt(T['small'] - 4)
     ch.font.name = FONT
+    ch.has_title = False  # the slide title is the chart title
     ch.has_legend = False  # a Hebrew legend jumbles in PowerPoint; each line is named at its end instead
     cat, val = ch.category_axis, ch.value_axis
     cat.reverse_order = False                  # x grows left to right
     cat.tick_label_position = XL_TICK_LABEL_POSITION.LOW
+    cat.tick_labels.font.size = Pt(T['small'])
+    cat.tick_labels.font.bold = True
     val.major_gridlines.format.line.color.rgb = rgb('D9DEE6')
     if d.get('ymax') is not None:
         val.maximum_scale = d['ymax']
@@ -731,8 +734,53 @@ def L_chart(prs, T, d, deck):
         else:
             ser.format.fill.solid()
             ser.format.fill.fore_color.rgb = rgb(col)
+            plot.gap_width = 70
+            if len(plot.series) == 1 and d.get('colors'):  # one color per bar (e.g. flood vs drip)
+                for j, c in enumerate(d['colors']):
+                    pt = ser.points[j]
+                    pt.format.fill.solid()
+                    pt.format.fill.fore_color.rgb = rgb(c)
+        if d.get('labels', kind != XL_CHART_TYPE.LINE_MARKERS):  # the number on top of each bar
+            plot.has_data_labels = True
+            dls = plot.data_labels
+            dls.font.size = Pt(T['small'])
+            dls.font.bold = True
+            dls.font.color.rgb = rgb(T['ink'])
+            if d.get('unit_fmt'):
+                dls.number_format = d['unit_fmt']
+                dls.number_format_is_linked = False
     if d.get('foot'):
-        foot_line(s, T, d['foot'])
+        f = foot_line(s, T, d['foot'])
+        if d.get('appear'):  # guess first, then the punchline
+            appear_on_click(s, [[f]])
+    return s
+
+
+def L_fact(prs, T, d, deck):
+    """'הידעת?' – one surprising, verified fact (source in the notes). Optional guess first: the answer
+    appears on click. Bright on purpose: it is the slide that wakes the class up."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, d.get('bg', T['accent2']))
+    if d.get('img'):
+        image(s, d['img'], 0, 0, 360, H)
+    x0 = 400 if d.get('img') else 60
+    if not d.get('img'):
+        circle(s, 70, 150, 230, WHITE)
+        text(s, 70, 152, 230, 226, d.get('icon', '🤔'), 110, T['ink'], align='c', anchor='m', nik=False, name='icon')
+        x0 = 330
+    kick = d.get('kicker', 'הידעת?')
+    pw = 16 + len(kick) * 10
+    rect(s, W - 50 - pw, 40, pw, 34, WHITE, radius=0.5)
+    text(s, W - 50 - pw, 41, pw, 32, kick, 18, T['ink'], bold=True, align='c', anchor='m')
+    text(s, x0, 90, W - x0 - 50, 190, d['q'], d.get('size', 38), WHITE, bold=True, anchor='m', spacing=1.05)
+    if d.get('answer'):
+        rect(s, x0, 300, W - x0 - 50, 150, WHITE, radius=0.15, shadow=False)
+        a = text(s, x0 + 16, 306, W - x0 - 82, 138, d['answer'], d.get('asize', 34), T['ink'], bold=True,
+                 align='c', anchor='m')
+        box = s.shapes[-2]
+        appear_on_click(s, [[box, a]])
+    if d.get('foot'):
+        text(s, x0, 462, W - x0 - 50, 50, d['foot'], T['small'], WHITE, anchor='m')
     return s
 
 
