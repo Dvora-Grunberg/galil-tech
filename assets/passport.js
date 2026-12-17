@@ -309,7 +309,6 @@
     const p=read();populateProfile(p);renderHistory(p);renderNotes(p);
     const id=root.GC_ID.getIdentity();$('account-name').textContent=id&&id.name?'הדרכון של '+id.name:'';
   }
-  $('guest-login').onclick=()=>{sessionStorage.removeItem('gc_id_skipped');location.href='index.html';};
   $('measure-cancel').onclick=resetMeasurement;
   $('retry-sync').onclick=async()=>{
     const wasReady=ready;
@@ -345,7 +344,7 @@
       $('guest').hidden=false;
       return;
     }
-    // identity.js automatically displays the standard badge on DOMContentLoaded.
+    // identity.js automatically displays the shared account control on DOMContentLoaded.
     $('passport-app').hidden=false;
     if(root.addEventListener)root.addEventListener('storage',function(event){
       if(event.key==='gc_identity'&&!stillMine()){

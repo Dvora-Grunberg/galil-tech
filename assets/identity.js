@@ -20,7 +20,7 @@
     // גיבוי לסביבה שבה הסקריפט נטען שלא דרך תג script רגיל.
     const path = location.pathname || '';
     const prefix = /\/elementary\/lessons\/[^/]+$/.test(path) ? '../../'
-      : /\/lessons\/[^/]+$/.test(path) ? '../' : '';
+      : /\/(?:lessons|simulators)\/[^/]+$/.test(path) ? '../' : '';
     location.replace(prefix + 'index.html');
   }
 
@@ -80,19 +80,33 @@
     return n;
   };
 
-  // יציאה מלאה מהסשן (פינוי מחשב משותף): שומר את הנעילה העדכנית, דוחף סנכרון אחרון,
-  // ואז מנקה זהות+התקדמות מקומית ומרענן. ההתקדמות חוזרת מהגיליון בכניסה הבאה.
+  // יציאה מלאה: סנכרון אחרון לפני ניקוי הנתונים המקומיים. אחרי היציאה
+  // עמוד הבית נשאר פתוח במצב אורח, כך שהכניסה לחשבון זמינה שוב בתפריט.
+  let logoutInFlight = null;
+  function accountKey(id) {
+    return id ? JSON.stringify([id.school, id.className, id.code, id.track || 'middle']) : '';
+  }
   GC_ID.logout = function () {
+    if (logoutInFlight) return logoutInFlight;
     const id = GC_ID.getIdentity();
+    if (!id) return Promise.resolve(false);
     GC_ID.syncUnlockedThrough();
-    const finish = function () {
+    const sync = (window.GC_SYNC && typeof GC_SYNC.pushNow === 'function')
+      ? Promise.resolve(GC_SYNC.initialPull).then(() => accountKey(GC_ID.getIdentity()) === accountKey(id) ? GC_SYNC.pushNow() : { ok: false }).catch(() => ({ ok: false }))
+      : Promise.resolve({ ok: false });
+    let timer;
+    const timeout = new Promise(resolve => { timer = setTimeout(() => resolve({ ok: false, timeout: true }), 4000); });
+    logoutInFlight = Promise.race([sync, timeout]).then(result => {
+      if (accountKey(GC_ID.getIdentity()) !== accountKey(id)) return false;
+      if ((!result || !result.ok) && !confirm('לא הצלחנו לוודא שההתקדמות שלכם נשמרה בענן. אם תתנתקו כעת, שינויים שטרם סונכרנו עלולים ללכת לאיבוד. לצאת בכל זאת?')) return false;
+      // מנקים לפני שחוזרים הביתה; דף הבית לא יפתח שוב מיד את חלון ההזדהות.
       GC_ID.clearIdentity();
       GC_ID.wipeLocalProgress();
-      location.reload();
-    };
-    const sync = (window.GC_SYNC && typeof GC_SYNC.pushNow === 'function') ? GC_SYNC.pushNow() : Promise.resolve();
-    const timeout = new Promise((resolve) => setTimeout(resolve, 4000));
-    return Promise.race([sync, timeout]).then(finish).catch(finish);
+      sessionStorage.setItem('gc_id_skipped', '1');
+      goToStudentHome();
+      return true;
+    }).finally(() => { clearTimeout(timer); logoutInFlight = null; });
+    return logoutInFlight;
   };
   GC_ID.getTeacherIdentity = function () {
     try { return JSON.parse(localStorage.getItem(KEY_TEACHER) || 'null'); } catch (e) { return null; }
@@ -115,29 +129,123 @@
     localStorage.removeItem('gc_teacher_notes');
   };
 
-  // ── תג זיהוי קטן בפינת המסך (תלמיד) ──
+  // ── אזור חשבון אחיד בראש כל עמודי הלומדה לתלמידים ──
+  // למורה ולמנהל/ת יש מנגנון זיהוי נפרד; לא מציגים אצלם את חשבון התלמיד.
+  function studentAccountPage() {
+    const path = location.pathname || '';
+    return !/\/(?:teacher-class|teacher-dashboard|admin-dashboard)\.html$/.test(path)
+      && !/\/(?:teachers|presentations|bootcamp-agtech101)\//.test(path);
+  }
+  const ACCOUNT_CSS = [
+    '.gc-account-nav{position:sticky;top:0;z-index:50}',
+    '.gc-account-nav-inner{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px 16px}',
+    '.gc-account-nav-inner> :first-child{grid-column:1;grid-row:1;min-width:0}',
+    '.gc-account-nav-inner> :not(:first-child):not(#gc-account-control){grid-column:2;grid-row:1;min-width:0;flex-wrap:wrap;justify-content:center}',
+    '#gc-account-control{grid-column:3;grid-row:1;justify-self:end;position:relative;display:flex;align-items:center;gap:8px;direction:rtl;color:#fff;font:600 .83rem/1.3 Heebo,Arial,sans-serif;max-width:100%;min-width:0;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.30);border-radius:12px;padding:5px 7px}',
+    '#gc-account-control .gc-account-label,#gc-account-control summary{display:flex;align-items:center;gap:5px;min-width:0;max-width:150px;color:#fff;font-weight:700;white-space:nowrap}',
+    '#gc-account-control .gc-account-name{display:block;overflow:hidden;text-overflow:ellipsis;max-width:130px}',
+    '#gc-account-control .gc-account-action{border:0;background:#fff;color:#14532d;padding:8px 11px;border-radius:8px;font:800 .83rem/1.2 Heebo,Arial,sans-serif;min-height:36px;white-space:nowrap;cursor:pointer;flex-shrink:0}',
+    '#gc-account-control .gc-account-action:hover{background:#dcfce7}',
+    '#gc-account-control .gc-account-action:disabled{opacity:.65;cursor:wait}',
+    '#gc-account-control button:focus-visible,#gc-account-control summary:focus-visible{outline:3px solid #bef264;outline-offset:3px}',
+    '#gc-account-control details{min-width:0;position:relative}',
+    '#gc-account-control summary{cursor:pointer;list-style:none;padding:5px 2px}',
+    '#gc-account-control summary::-webkit-details-marker{display:none}',
+    '#gc-account-control summary:after{content:"▾";font-size:.75rem}',
+    '#gc-account-control .gc-account-details{position:absolute;top:calc(100% + 12px);left:0;background:#fff;color:#14532d;border:1px solid #d1fae5;box-shadow:0 8px 25px rgba(0,0,0,.18);border-radius:12px;min-width:175px;max-width:240px;padding:12px;z-index:51;white-space:normal;overflow-wrap:anywhere;font-weight:500}',
+    '#gc-account-control .gc-account-details p{margin:2px 0}',
+    '.mode-teacher #gc-account-control{display:none!important}',
+    '@media(max-width:900px){.gc-account-nav-inner{grid-template-columns:minmax(0,1fr) auto;gap:8px 10px}.gc-account-nav-inner> :not(:first-child):not(#gc-account-control){grid-column:1/-1;grid-row:2;justify-content:center}.gc-account-nav-inner>#gc-account-control{grid-column:2;grid-row:1}#gc-account-control .gc-account-name{max-width:100px}}',
+    '@media(max-width:420px){#gc-account-control{gap:5px;padding:4px 5px}#gc-account-control .gc-account-name{max-width:78px}#gc-account-control .gc-account-action{font-size:.76rem;padding:7px 8px}.gc-account-nav-inner> :first-child{overflow-wrap:anywhere;font-size:.95rem}}',
+    '@media print{#gc-account-control{display:none!important}}'
+  ].join('\n');
+  let lastAccountKey = accountKey(GC_ID.getIdentity());
   function renderBadge() {
-    if (!document.body) return; // נקרא לפעמים עוד לפני שה-<body> נטען (ensureStudentIdentity ב-<head>); DOMContentLoaded יקרא שוב בהמשך
+    if (!document.body || !document.querySelector || !studentAccountPage()) return;
     const old = document.getElementById('gc-id-badge');
     if (old) old.remove();
+    const existing = document.getElementById('gc-account-control');
+    if (existing) existing.remove();
+    const nav = document.querySelector('nav');
+    if (!nav) return;
+    const container = nav.firstElementChild || nav;
+    nav.classList.add('gc-account-nav');
+    container.classList.add('gc-account-nav-inner');
+    if (!document.getElementById('gc-account-style')) {
+      const style = document.createElement('style');
+      style.id = 'gc-account-style';
+      style.textContent = ACCOUNT_CSS;
+      document.head.appendChild(style);
+    }
     const id = GC_ID.getIdentity();
-    if (!id) return;
-    const b = document.createElement('div');
-    b.id = 'gc-id-badge';
-    // right (לא left) - כדי לא להתנגש עם #mascot-wrap שקבוע bottom-left בכל דפי הלומדה
-    b.style.cssText = 'position:fixed;bottom:10px;right:10px;z-index:9998;background:white;border:2px solid #d1fae5;border-radius:16px;padding:6px 12px;font-family:Heebo,sans-serif;font-size:.72rem;color:#166534;box-shadow:0 2px 10px rgba(0,0,0,.12);direction:rtl;cursor:pointer;max-width:230px;line-height:1.5;';
-    b.innerHTML = '🏫 ' + esc(id.school || '—') + ' · ' + esc(id.className || '—') + '<br><b>' + esc(id.name || 'תלמיד/ה') + '</b> (' + esc(id.code || '----') + ') · <span style="text-decoration:underline">החלף/י</span>';
-    b.onclick = function () {
-      const unsynced = localStorage.getItem('gc_passport_pending');
-      const question = unsynced
-        ? 'יש שינויים בדרכון שעדיין לא סונכרנו. כדאי לחזור לדרכון ולנסות שוב לפני היציאה. לצאת בכל זאת?'
-        : 'לסיים ולפנות את המחשב לתלמיד/ה הבא/ה?\nההתקדמות שלכם שמורה בענן תחת הקוד ' + esc(id.code || '----') + ', ותחזור אוטומטית כשתיכנסו איתו שוב (גם ממחשב אחר).';
-      if (confirm(question)) {
-        GC_ID.logout();
-      }
-    };
-    document.body.appendChild(b);
+    lastAccountKey = accountKey(id);
+    const account = document.createElement('div');
+    account.id = 'gc-account-control';
+    account.setAttribute('aria-label', 'חשבון משתמש');
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'gc-account-action';
+    if (id) {
+      // השם המלא גלוי, הקוד האישי נשמר בפרטים הנפתחים ולא מוצג לכל מי שיושב ליד המסך.
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      const icon = document.createElement('span');
+      icon.textContent = '👤'; icon.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.className = 'gc-account-name';
+      name.textContent = id.name || 'החשבון שלי';
+      name.title = id.name || 'החשבון שלי';
+      summary.append(icon, name);
+      const info = document.createElement('div');
+      info.className = 'gc-account-details';
+      const school = document.createElement('p');
+      school.textContent = 'בית ספר: ' + (id.school || '—');
+      const cls = document.createElement('p');
+      cls.textContent = 'כיתה: ' + (id.className || '—');
+      const code = document.createElement('p');
+      code.textContent = 'הקוד האישי: ' + (id.code || '—');
+      info.append(school, cls, code);
+      details.append(summary, info);
+      account.appendChild(details);
+      action.textContent = 'התנתקות';
+      action.onclick = async function () {
+        if (!confirm(localStorage.getItem('gc_passport_pending')
+          ? 'יש שינויים בדרכון שטרם סונכרנו. מומלץ לסנכרן לפני היציאה. להתנתק בכל זאת?'
+          : 'להתנתק מהחשבון?')) return;
+        action.disabled = true;
+        action.textContent = 'מתנתקים…';
+        try { await GC_ID.logout(); }
+        finally { action.disabled = false; action.textContent = 'התנתקות'; }
+      };
+    } else {
+      const label = document.createElement('span');
+      label.className = 'gc-account-label';
+      label.textContent = '👤 מצב אורח';
+      account.appendChild(label);
+      action.textContent = 'כניסה לחשבון';
+      action.onclick = function () { GC_ID.openLogin(); };
+    }
+    account.appendChild(action);
+    container.appendChild(account);
   }
+
+  // אם חשבון הוחלף בלשונית אחרת, לא משאירים על המסך שיעור/דרכון של חשבון קודם.
+  function refreshAccountContext() {
+    if (!studentAccountPage()) return;
+    const current = GC_ID.getIdentity();
+    if (accountKey(current) !== lastAccountKey) {
+      if (!current) sessionStorage.setItem('gc_id_skipped', '1');
+      else sessionStorage.removeItem('gc_id_skipped');
+      goToStudentHome();
+    } else renderBadge();
+  }
+  window.addEventListener('storage', function (event) {
+    if (event.key === KEY_STUDENT) refreshAccountContext();
+  });
+  // חזרה לעמוד שהדפדפן שמר בזיכרון לאחר התנתקות לא תחשוף את החשבון הישן.
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) refreshAccountContext();
+  });
 
   function esc(s) {
     return String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -219,7 +327,7 @@
       '<div id="gc-id-confirm-code" dir="ltr" style="font-size:2.4rem;font-weight:900;letter-spacing:.2em;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;border-radius:12px;padding:16px;margin:16px 0;"></div>' +
       '<button id="gc-id-confirm-go" type="button" style="' + primaryStyle + '">שמרתי את הקוד, כניסה ללומדה</button></div>' +
       '<button id="gc-id-back" type="button" hidden style="' + linkStyle + 'width:100%;margin-top:12px;">חזרה לכניסה</button>' +
-      '<button id="gc-id-skip" type="button" style="display:block;margin:14px auto 0;background:none;border:0;color:#64748b;text-decoration:underline;font-size:.8rem;cursor:pointer;padding:7px;">המשך ללא הזדהות</button>' +
+      '<button id="gc-id-skip" type="button" style="display:block;margin:14px auto 0;background:none;border:0;color:#64748b;text-decoration:underline;font-size:.8rem;cursor:pointer;padding:7px;">' + (prefill.manual ? 'חזרה ללא כניסה' : 'המשך ללא הזדהות') + '</button>' +
       '</div>';
     document.body.appendChild(overlay);
 
@@ -418,10 +526,44 @@
     el('confirm-go').onclick = () => { if (registeredId) startSession(registeredId); };
     el('skip').onclick = function () {
       sessionStorage.setItem('gc_id_skipped', '1');
-      goToStudentHome();
+      if (prefill.manual) {
+        overlay.remove();
+        renderBadge();
+        const trigger = document.querySelector && document.querySelector('#gc-account-control button');
+        if (trigger) trigger.focus();
+      } else goToStudentHome();
     };
     setMode('login');
   }
+
+  // בעמודים שאינם טוענים מראש את רשימת בתי הספר, טוענים את אותה הרשימה
+  // פעם אחת לפני פתיחת טופס הכניסה/הרישום, ללא יצירת מסכים שונים.
+  let rosterPromise = null;
+  function prepareRoster() {
+    if (window.GC_ROSTER && GC_ROSTER.schools && GC_ROSTER.schools.length) return null;
+    if (!identityScriptUrl || !document.head) return null;
+    if (!rosterPromise) rosterPromise = new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = new URL('../data/roster.js', identityScriptUrl).href;
+      let done = false;
+      const finish = function () { if (done) return; done = true; clearTimeout(timer); if (!(window.GC_ROSTER && GC_ROSTER.schools)) rosterPromise = null; resolve(); };
+      const timer = setTimeout(finish, 4000);
+      script.onload = script.onerror = finish;
+      document.head.appendChild(script);
+    });
+    return rosterPromise;
+  }
+  // פתיחה מפורשת מהתפריט עוקפת את דגל הכניסה כאורח, בלי לרענן את העמוד.
+  GC_ID.openLogin = function (manual = true) {
+    if (GC_ID.getIdentity()) return;
+    const show = function () {
+      if (GC_ID.getIdentity() || document.getElementById('gc-id-modal')) return;
+      const pending = prepareRoster();
+      if (pending) pending.then(() => { if (!GC_ID.getIdentity()) showStudentModal({ manual }); });
+      else showStudentModal({ manual });
+    };
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
+  };
 
   GC_ID.ensureStudentIdentity = function () {
     const urlSchool = qs('school'), urlClass = qs('class'), urlStudent = qs('student'), urlName = qs('name');
@@ -433,8 +575,7 @@
     }
     if (GC_ID.getIdentity()) { renderBadge(); return; }
     if (sessionStorage.getItem('gc_id_skipped') === '1') return;
-    const show = function () { showStudentModal(); };
-    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+    GC_ID.openLogin(false);
   };
 
   // ── מודל כניסה למורה+כיתה (קוד נפרד לכל צירוף מורה+כיתה - מורה עם 5 כיתות
