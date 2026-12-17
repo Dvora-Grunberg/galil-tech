@@ -506,7 +506,7 @@ function lessonHref(n){
   if(studentTrack()==='elementary') return ELEMENTARY_READY.includes(n) ? 'elementary/lessons/lesson-'+lessonPad(n)+'.html' : null;
   return 'lessons/lesson-'+lessonPad(n)+'.html';
 }
-// השיעור הפתוח הנמוך ביותר שעוד לא הושלם (ושיש לו לומדה) - אליו מצביעים ה-CTA והטutorial
+// השיעור הפתוח הנמוך ביותר שעוד לא הושלם (ושיש לו לומדה) - אליו מצביע ה-CTA
 function nextLessonToDo(){
   for(let i=1;i<=17;i++){ if(lessonUnlocked(i) && !lessonDone(i) && lessonHref(i)) return i; }
   return null; // הכל הושלם / השאר עוד לא נבנו
@@ -579,27 +579,8 @@ if(window.GC_SYNC && typeof GC_SYNC.pullMine==='function' && window.GC_ID && GC_
   });
 }
 
-// ── TUTORIAL (מצב תלמיד בלבד) ───────────────────────────────────────────────
-// רץ פעם אחת (GC.Tutorial בודק gc_tutorial_home בעצמו). ממתין ל-window 'load'
-// ואז לסגירת מודל הזהות (#gc-id-modal, ראה assets/identity.js) - כמו בשיעור 1.
-function maybeStartHomeTutorial(){
-  if(sessionStorage.getItem('teacher')==='1') return; // מצב מורה - לא מריצים לתלמיד
-  if(localStorage.getItem('gc_tutorial_home')) return;
-  function ready(){
-    if(document.getElementById('gc-id-modal')){ setTimeout(ready,300); return; }
-    if(!window.GC || !GC.Tutorial) return;
-    const next=nextLessonToDo()||1; // השיעור הפתוח הנמוך ביותר שעוד לא הושלם
-    GC.Tutorial.start('home', [
-      { target: null, emoji: '🌱', wait: 'next',
-        text: 'פה הבית של גדלים למחר.' },
-      { target: '#student-lessons-grid a[href="'+(lessonHref(next)||'lessons/lesson-01.html')+'"]', emoji: '🚀', wait: 'click',
-        text: 'לחצו על שיעור '+next+' כדי '+(next===1?'להתחיל':'להמשיך')+'.' },
-    ]);
-  }
-  if(document.readyState==='complete') ready();
-  else window.addEventListener('load', ready);
-}
-maybeStartHomeTutorial();
+// עמוד הבית נשאר פתוח לבחירה חופשית: אין הדרכה אוטומטית שממקדת
+// את התלמידים בשיעור הבא. ההדרכות בתוך השיעורים נשארות ללא שינוי.
 </script>
 </body>
 </html>

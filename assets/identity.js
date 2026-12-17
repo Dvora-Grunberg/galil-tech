@@ -9,6 +9,21 @@
   // זו רק לגישה ל-teacher-class.html (הערות לשיעור + קצב התקדמות כיתה ספציפית).
   const KEY_TEACHER_CLASS = 'gc_teacher_class_identity';
 
+  // מיקום הסקריפט המשותף קובע את שורש הלומדה, גם ב-GitHub Pages תחת
+  // /galil-tech/ וגם בדפי שיעור שעומקם שונה. שומרים אותו בזמן טעינת הסקריפט.
+  const identityScriptUrl = document.currentScript && document.currentScript.src;
+  function goToStudentHome() {
+    if (identityScriptUrl) {
+      location.replace(new URL('../index.html', identityScriptUrl).href);
+      return;
+    }
+    // גיבוי לסביבה שבה הסקריפט נטען שלא דרך תג script רגיל.
+    const path = location.pathname || '';
+    const prefix = /\/elementary\/lessons\/[^/]+$/.test(path) ? '../../'
+      : /\/lessons\/[^/]+$/.test(path) ? '../' : '';
+    location.replace(prefix + 'index.html');
+  }
+
   function qs(name) {
     return new URLSearchParams(location.search).get(name);
   }
@@ -279,8 +294,9 @@
       if (row) GC_SYNC.mergeStudentRow(row);
       GC_ID.setIdentity(Object.assign({}, id, { savedAt: Date.now() }));
       sessionStorage.removeItem('gc_id_skipped');
-      // גם דפי שיעור ישירים נבנו לפני ההזדהות. רענון מעדכן אותם עם הזהות והנתונים ששוחזרו.
-      location.reload();
+      // לאחר כל כניסה או רישום, אפילו אם הגעתם מקישור ישיר לשיעור,
+      // נוחתים בעמוד הבית. שם התלמידים בוחרים בעצמם לאן להמשיך.
+      goToStudentHome();
     }
     function chooseCode() {
       // קוד 4 ספרות נשאר תואם לקודים הקיימים; אקראיות טובה יותר במידת האפשר.
@@ -396,7 +412,7 @@
     el('confirm-go').onclick = () => { if (registeredId) startSession(registeredId); };
     el('skip').onclick = function () {
       sessionStorage.setItem('gc_id_skipped', '1');
-      overlay.remove();
+      goToStudentHome();
     };
     setMode('login');
   }
