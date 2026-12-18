@@ -783,6 +783,26 @@ def L_comic(prs, T, d, deck):
     return s
 
 
+def _glow(tb, color):
+    """Soft paper-coloured halo around the letters, so text reads on a busy picture without a box."""
+    from pptx.oxml.ns import qn
+    from lxml import etree
+    for p in tb.text_frame.paragraphs:
+        for r in p.runs:
+            rPr = r._r.get_or_add_rPr()
+            for old in rPr.findall(qn('a:effectLst')):
+                rPr.remove(old)
+            eff = etree.SubElement(rPr, qn('a:effectLst'))
+            g = etree.SubElement(eff, qn('a:glow'), rad='76200')
+            c = etree.SubElement(g, qn('a:srgbClr'), val=color)
+            etree.SubElement(c, qn('a:alpha'), val='85000')
+            # effectLst must come before latin/ea/cs font elements in rPr
+            for tag in ('a:latin', 'a:ea', 'a:cs', 'a:sym'):
+                el = rPr.find(qn(tag))
+                if el is not None:
+                    rPr.remove(eff); el.addprevious(eff); break
+
+
 def L_canvas(prs, T, d, deck):
     """Full-bleed original illustration, Hebrew text placed straight on it (no boxes, no emoji).
     d: img, texts=[dict(t=, x=, y=, w=, h=, size=, color=hex, bold=, align='r'|'c'|'l', step=0)], step>0 appears on click."""
@@ -792,6 +812,8 @@ def L_canvas(prs, T, d, deck):
     for t in d['texts']:
         tb = text(s, t['x'], t['y'], t['w'], t.get('h', 60), t['t'], t.get('size', T['body']),
                   t.get('color', T['ink']), bold=t.get('bold', False), align=t.get('align', 'r'), anchor='t')
+        if t.get('glow', d.get('glow', False)):
+            _glow(tb, d.get('glow_color', 'F7F1E4'))
         steps.setdefault(t.get('step', 0), []).append(tb)
     if len(steps) > 1:
         appear_on_click(s, [steps[k] for k in sorted(steps) if k > 0])
