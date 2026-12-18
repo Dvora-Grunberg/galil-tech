@@ -5,9 +5,10 @@
 1. **קודם הבלוק המשותף, ואז הפרומפט של השקף.** הבלוק המשותף שומר על סגנון אחיד בכל המצגת. מדביקים את שניהם ביחד בכל בקשה.
 2. **יחס 16:9** (רוחב). אם גרוק מציע גדלים – לבחור Landscape / 16:9.
 3. **בלי טקסט בתמונה.** גרוק משבש עברית. את הטקסט אני מוסיף ב־PowerPoint, ולכן כל פרומפט משאיר אזור ריק בצד מסוים.
-4. **2 עד 3 גרסאות לשקף**, ושולחים לי את הטובה (או את כולן). שם קובץ: `s02.png`, `s05.png` וכו'.
-5. **בלי לוגו ובלי ילדים מזוהים.** בשקף FieldIn – שום שם חברה על הטרקטור.
-6. בקרדיט על השקף יירשם: "AI-generated (Grok)". [לאמת: תנאי השימוש של xAI בתמונות לשימוש חינוכי – נראה שמותר, כדאי לבדוק פעם אחת.]
+4. **מספרים מדויקים:** כל כמות כתובה במפורש ובמבנה (שורות × עמודות). כשהתמונה חוזרת – סופרים.
+5. **2 עד 3 גרסאות לשקף**, ושולחים לי את הטובה (או את כולן). שם קובץ: `s02.png`, `s05.png` וכו'.
+6. **בלי לוגו ובלי ילדים מזוהים.** בשקף FieldIn – שום שם חברה על הטרקטור.
+7. בקרדיט על השקף יירשם: "AI-generated (Grok)". [לאמת: תנאי השימוש של xAI בתמונות לשימוש חינוכי – נראה שמותר, כדאי לבדוק פעם אחת.]
 
 ## הבלוק המשותף (להדביק לפני כל פרומפט)
 ```
@@ -58,7 +59,7 @@ the TOP 18% of the image empty (space for a title) and the BOTTOM 30% as plain s
 משמאל מגש שתילים, מימין קבלה ריקה (את המספרים אני כותב עליה).
 ```
 On the LEFT: a seedling tray seen slightly from above with exactly 30 small seedlings
-in a 6 by 5 grid, on a wooden potting bench. On the RIGHT, lower half: a long blank
+in a grid of exactly 6 columns and 5 rows (30 cells, not 40), on a wooden potting bench. On the RIGHT, lower half: a long blank
 paper shop receipt with a zigzag torn bottom edge, lying flat, completely empty – no
 writing at all, just two faint dashed separator lines. A few coins next to the receipt.
 The TOP-RIGHT quarter is empty cream paper (space for a question).
@@ -69,7 +70,8 @@ The TOP-RIGHT quarter is empty cream paper (space for a question).
 ```
 A cartoon beetle villain with half-closed scheming eyes and a sly grin, rubbing its
 little hands together, perched on top of a stack of wooden crates full of lettuce heads.
-There are 10 crates in two rows of five; the 4 crates closest to the beetle hold brown,
+There are exactly 10 crates in two rows of five; the beetle sits on top of the 4 damaged
+crates. Those 4 crates hold brown,
 spotted, chewed lettuce with small caterpillars, the other 6 hold fresh green lettuce.
 All of this on the LEFT half of the image. The RIGHT half is empty cream paper
 (space for a big number and text).
