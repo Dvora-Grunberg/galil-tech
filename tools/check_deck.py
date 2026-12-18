@@ -25,6 +25,7 @@ from pptx.oxml.ns import qn
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CREDITS = json.load(open(os.path.join(ROOT, 'presentations', 'assets', 'img', 'credits.json'), encoding='utf-8'))
 HEBW = re.compile(r'[א-ת][א-ת֑-ֽֿ-ׇ׳״"\']*')  # maqaf splits words
+HEB = re.compile(r'[\u05D0-\u05EA]')
 MARK = re.compile(r'[ְ-ׇּׁׂ]')
 WORD = re.compile(r'[\w֐-׿]')
 MAX_SLIDES, MAX_WORDS, MAX_CODE = 10, 30, 10
@@ -127,6 +128,11 @@ def check(path):
             probs.append(f'slide {i}: R5 {len(set(pics))} pictures but {credits} credit lines')
         if not (s.has_notes_slide and s.notes_slide.notes_text_frame.text.strip()):
             probs.append(f'slide {i}: R7 no speaker notes')
+        elif any(HEB.search(p.text) and (p._p.pPr is None or p._p.pPr.get("rtl") != "1")
+                 for p in s.notes_slide.notes_text_frame.paragraphs):
+            probs.append(f'slide {i}: R4 speaker notes not RTL')
+        elif re.search('[\u0591-\u05BD\u05BF-\u05C2\u05C4-\u05C7]', s.notes_slide.notes_text_frame.text):  # maqaf (05BE) is punctuation, not nikud
+            probs.append(f'slide {i}: R3 nikud in speaker notes')
     return probs
 
 

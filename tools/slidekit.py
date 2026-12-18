@@ -211,8 +211,23 @@ def image(slide, key, x, y, w, h, credit=True, credit_side='l'):
 
 
 def notes(slide, s):
-    if s:
-        slide.notes_slide.notes_text_frame.text = s
+    """Speaker notes, RTL like the slides: one paragraph per sentence, rtl=1, right-aligned,
+    Hebrew runs he-IL and Latin runs en-US (so brackets and full stops stay on the right side).
+    No nikud in the notes: they are for the teacher."""
+    if not s:
+        return
+    tf = slide.notes_slide.notes_text_frame
+    tf.text = ''
+    sentences = [x for x in re.split(r'(?<=[.?!])\s+(?=[^\s])', s.strip()) if x]
+    for i, sent in enumerate(sentences):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        pPr = p._p.get_or_add_pPr()
+        pPr.set('rtl', '1')
+        pPr.set('algn', 'r')
+        for chunk, latin in _runs_for(sent):
+            r = p.add_run()
+            r.text = chunk
+            _style(r, 12, '000000', False, latin)
 
 
 def background(slide, color):
