@@ -107,6 +107,64 @@ def check(browser):
     assert not ERRORS, ERRORS
 
 
+def check_lesson_cards(browser):
+    page = device(browser)
+    login(page)
+    assert page.evaluate("GC_SYNC.teacherUnlock(3,'test-a',true)")["ok"]
+    assert page.evaluate("GC_SYNC.teacherUnlock(5,'test-a',false)")["ok"]
+    page.reload()
+    page.evaluate("GC_SYNC.hydrated")
+    marker = "השיעור הנוכחי של הכיתה"
+    grid = page.locator("#student-lessons-grid")
+
+    def card(n):
+        return grid.locator(f'a[href$="lesson-{n:02d}.html"]')
+
+    assert grid.inner_text().count(marker) == 1 and marker in card(3).inner_text()
+    assert "פתוח - התחילו!" in card(5).inner_text()
+    logout(page)
+    assert marker not in grid.inner_text()
+    page.click("#gc-account-control button")
+    page.click("#gc-id-register")
+    page.select_option("#gc-id-school", "יסודי לדוגמה")
+    page.select_option("#gc-id-class", "ד1")
+    page.fill("#gc-id-name", "נועה")
+    page.fill("#gc-id-lastname", "תרגול")
+    page.click("#gc-id-submit")
+    page.wait_for_selector("#gc-id-confirm-code")
+    code = page.inner_text("#gc-id-confirm-code")
+    assert len(code) == 4 and code.isdigit()
+    page.click("#gc-id-confirm-go")
+    page.wait_for_selector(".gc-account-name")
+    assert all("פתוח - התחילו!" in card(i).inner_text() for i in [1, 2, 3])
+    assert grid.inner_text().count(marker) == 1 and marker in card(3).inner_text()
+    assert "להשלים" not in grid.inner_text() and "נעול" in grid.locator("button").first.inner_text()
+    assert card(4).count() == 0
+    assert page.get_attribute("#hero-next-cta", "href").endswith("lesson-01.html")
+
+    # Simulate step changes without testing the contents of the individual quizzes.
+    for n in (1, 2):
+        page.goto(BASE + f"elementary/lessons/lesson-{n:02d}.html")
+        page.evaluate("GC_SYNC.hydrated")
+        page.evaluate("goTo(2)")
+        assert page.evaluate("GC_SYNC.pushNow()")["ok"]
+    page.goto(BASE)
+    logout(page)
+    login(page, "נועה", code)
+    assert all("באמצע - להמשיך" in card(i).inner_text() for i in [1, 2])
+    assert page.get_attribute("#hero-next-cta", "href").endswith("lesson-02.html")
+    page.goto(BASE + "elementary/lessons/lesson-01.html")
+    page.wait_for_selector("#step-2.active")
+    page.goto(BASE + "elementary/lessons/lesson-03.html")
+    page.evaluate("GC_SYNC.hydrated")
+    page.evaluate("goTo(document.querySelectorAll('.step-panel').length)")
+    assert page.evaluate("GC_SYNC.pushNow()")["ok"]
+    page.goto(BASE)
+    assert marker in card(3).inner_text() and "הושלם ✅" in card(3).inner_text()
+    assert "לשפר" not in grid.inner_text()
+    assert not ERRORS, ERRORS
+
+
 if __name__ == "__main__":
     server = subprocess.Popen(["node", "tests/serve-accounts.cjs"], cwd=ROOT, stdout=subprocess.PIPE)
     try:
@@ -114,8 +172,9 @@ if __name__ == "__main__":
         with sync_playwright() as playwright:
             chromium = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM"))
             check(chromium)
+            check_lesson_cards(chromium)
             chromium.close()
-        print("Account switch, two devices, stale tab and teacher permissions passed.")
+        print("Account switching, two devices, stale tab, teacher permissions and lesson cards passed.")
     finally:
         server.terminate()
         server.wait(timeout=5)

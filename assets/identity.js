@@ -265,24 +265,32 @@
     }).catch(function () { return false; });
   };
 
-  // מיקום אחרון בלומדה: passport1.resume = {lesson, step, steps, ts} (core.js כותב, מסונכרן לגיליון)
-  GC_ID.getResume = function () {
-    try { return JSON.parse(GC_STORE.getItem('passport1') || '{}').resume || null; } catch (e) { return null; }
+  // Older passports have just the most recent position.
+  GC_ID.getResume = function (n, passport) {
+    let p = passport;
+    if (!p) {
+      try { p = JSON.parse(GC_STORE.getItem('passport1') || '{}') || {}; }
+      catch (e) { return null; }
+    }
+    const r = p.resume;
+    if (n == null) return r || null;
+    return r && r.lesson === n ? r : p.resumeByLesson?.[n] || null;
   };
 
-  // Next lesson suggestions on the home page only.
-  // current = השיעור של הכיתה = השיעור הפתוח הגבוה ביותר (null אם כבר הושלם).
-  // behind  = שיעור פתוח שלפניו שלא הושלם: השיעור שבו עצרו (resume) אם מתאים, אחרת הנמוך ביותר.
-  // open(n)/done(n) מגיעים מהקורא (index.html יודע על לומדות שעוד לא נבנו, למשל).
-  GC_ID.lessonPlan = function (open, done) {
-    let top = 0;
-    for (let i = 17; !top && i >= 1; i--) if (open(i)) top = i;
-    const current = top && !done(top) ? top : null;
-    const limit = current || 18;
-    const r = GC_ID.getResume();
-    let behind = (r && r.lesson < limit && open(r.lesson) && !done(r.lesson)) ? r.lesson : null;
-    for (let i = 1; !behind && i < limit; i++) if (open(i) && !done(i)) behind = i;
-    return { current: current, behind: behind, top: top || null };
+  // Classroom position never determines anyone's completion or personal next step.
+  GC_ID.lessonPlan = function (open, done, started, passport) {
+    const n = Number(GC_STORE.getItem('gc_class_unlocked_through'));
+    const current = !GC_ID.staff() && GC_ID.getIdentity() && Number.isInteger(n) &&
+      n >= 1 && n <= 17 && n <= GC_ID.computeUnlockedThrough() && open(n) ? n : null;
+    let first = null, resume = null, latest = -1;
+    for (let i = 1; i <= 17; i++) {
+      if (!open(i) || done(i)) continue;
+      if (!first) first = i;
+      if (!started(i)) continue;
+      const ts = Number(GC_ID.getResume(i, passport)?.ts) || 0;
+      if (ts > latest) { resume = i; latest = ts; }
+    }
+    return { current, next: resume || first };
   };
 
   // "השיעור הגבוה ביותר שמותר לפתוח" = רק מה שהמדריך/ה פתח/ה: ברירת מחדל 1, או הערך

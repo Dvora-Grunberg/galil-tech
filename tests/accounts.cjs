@@ -50,6 +50,27 @@ test('server allocates registration codes, retries are idempotent, legacy names 
   db.seed({code:'4455',student_name:'דנה',name_by_teacher:1});
   assert.equal(login(db,{code:'4455',last:'אחרת'}).row.student_name,'דנה');
 });
+test('registration, login and reads separate the class lesson from individual access and respect class locks',()=>{
+  const db=fixture(), cls={school_id:school,class_id:'ד1'}, staff={...teacher(db),...cls};
+  const register={type:'student_register',...cls,first:'דנה',last:'בדיקה',track:'elementary',request_id:'a'.repeat(32)};
+  function check(result,classLesson,accessibleThrough) {
+    assert.equal(result.ok,true);
+    assert.equal(result.row.class_unlocked_through,classLesson);
+    assert.equal(result.row.unlocked_through,accessibleThrough);
+  }
+  const first=db.post(register);
+  check(first,0,1);
+  const {code}=first.row, read=()=>db.post({type:'student_read',...session(first)});
+  assert(db.post({...staff,type:'class_unlock',unlocked_through:3}).ok);
+  assert(db.post({...staff,type:'student_unlock',code,unlocked_through:5}).ok);
+  check(login(db,{code}),3,5);
+  check(read(),3,5);
+  check(db.post({...register,first:'אור',request_id:'b'.repeat(32)}),3,3);
+  assert(db.post({...staff,type:'class_lock',closed_from:3}).ok);
+  check(read(),2,2);
+  check(login(db,{code}),2,2);
+  assert.equal(db.post({...staff,type:'student_unlock',code,unlocked_through:5}).error,'class_closed');
+});
 test('student reads, writes, groups and notes cannot cross accounts',()=>{
   const db=fixture();
   db.seed({});db.seed({code:'5678',ls1:7});

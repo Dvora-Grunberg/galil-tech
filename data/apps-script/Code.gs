@@ -360,6 +360,8 @@ function _studentResult(r, login) {
   const info = _classUnlockInfo(r.school_id, r.class_id);
   const row = _studentView(r);
   row.unlocked_through = _effectiveUnlock(r.unlocked_through, info);
+  // Keep the class position separate from a student's personal access.
+  row.class_unlocked_through = _effectiveUnlock(0, info);
   row.class_side_quests = info.side;
   row.class_closed_from = info.closed;
   const result = {ok:true, row, revision:_revision(row)};

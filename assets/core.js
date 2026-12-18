@@ -461,6 +461,7 @@ GC.saveOpenAnswer = function(key, text) {
     if (!p.answers) p.answers = {};
     p.answers[key] = { text: text, ts: Date.now() };
     p[key] = text;
+    if (text && GC._rememberStep) GC._rememberStep(p);
     GC_STORE.setItem('passport1', JSON.stringify(p));
   } catch(e) {}
   if (window.GC_SYNC) GC_SYNC.scheduleSync();
@@ -902,9 +903,11 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
 // קונבנציית HTML (<div class="step-panel" id="step-N">, מחלקת .active על השלב הנוכחי,
 // ראה build-lesson skill) - אז צופים ב-DOM עצמו, לא בקוד JS של כל שיעור.
 (function () {
-  const m = location.pathname.match(/lesson-0*(\d+)\.html/);
-  if (!m) return;
-  const lessonNum = parseInt(m[1], 10);
+  const m = location.pathname.match(/lesson-0*(\d+)\.html$/);
+  // The separate extended activity has different steps from the main 5.5 lesson.
+  const side = /\/(?:elementary\/lessons\/lesson-05-5|lessons\/lesson-05-5-basic)\.html$/.test(location.pathname);
+  if (!m && !side) return;
+  const lessonNum = side ? 55 : parseInt(m[1], 10);
 
   function lastStepPanel() {
     let max = 0, maxEl = null;
@@ -953,7 +956,7 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
     return el ? parseInt(el.id.slice(5), 10) || 0 : 0;
   }
   function check() {
-    if (window.GC_LESSON_LOCKED) return; // כניסה ישירה לשיעור שעוד לא נפתח (sheets-sync.js)
+    if (window.GC_LESSON_LOCKED || side) return; // 5.5 handles completion in phase2-lesson.js
     const el = lastStepPanel();
     if (el && el.classList.contains('active')) {
       const already = GC_STORE.getItem('lesson' + lessonNum + '_completed') === '1';
@@ -973,16 +976,24 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
   // ── מיקום אחרון: passport1.resume = {lesson, step, steps, ts} ──
   // נרשם מכל מעבר שלב (GC.goTo או goTo מקומי של הלומדה - צופים ב-.step-panel.active, כמו check).
   // נקרא כאן בטעינת הסקריפט, לפני שהלומדה מתחילה לזוז, כדי לשחזר את השלב פעם אחת.
-  const resumeAtLoad = readPassport().resume || null;
-  function recordResume() {
+  const resumeAtLoad = GC_ID.getResume(lessonNum, readPassport());
+  GC._rememberStep = function (p) {
     if (window.GC_LESSON_LOCKED) return;
     const step = activeStep();
     const last = lastStepPanel();
     if (!step || !last) return;
-    const p = readPassport();
     const r = p.resume;
     if (r && r.lesson === lessonNum && r.step === step) return;
+    // Preserve the previous position before replacing the legacy single bookmark.
+    if (!p.resumeByLesson) p.resumeByLesson = {};
+    if (r && r.lesson) p.resumeByLesson[r.lesson] = r;
     p.resume = { lesson: lessonNum, step: step, steps: parseInt(last.id.slice(5), 10), ts: Date.now() };
+    p.resumeByLesson[lessonNum] = p.resume;
+    return true;
+  };
+  function recordResume() {
+    const p = readPassport();
+    if (!GC._rememberStep(p)) return;
     GC_STORE.setItem('passport1', JSON.stringify(p));
     if (window.GC_SYNC && typeof GC_SYNC.scheduleSync === 'function') GC_SYNC.scheduleSync();
   }
@@ -1004,6 +1015,13 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
     const obs = new MutationObserver(function () { check(); recordResume(); });
     document.querySelectorAll('.step-panel').forEach((el) => {
       obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+      // A first answer can earn zero leaves and leave the learner on step one.
+      el.addEventListener('click', function (event) {
+        if (event.isTrusted && event.target.closest('button,[role="button"],[onclick]')) recordResume();
+      });
+      el.addEventListener('change', function (event) {
+        if (event.isTrusted) recordResume();
+      });
     });
     // אחרי שהלומדה סיימה init (סקריפטים בסוף body רצים לפני load)
     const restore = function () { setTimeout(function () { restoreResume(0); }, 0); };

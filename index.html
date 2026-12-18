@@ -88,7 +88,7 @@
       </div>
       <div class="flex flex-wrap justify-center gap-4">
         <a id="hero-next-cta" href="#lessons-section" class="card bg-lime-500 hover:bg-lime-400 text-green-900 px-10 py-5 rounded-3xl text-xl font-black shadow-xl">🚀 לשיעורים</a>
-        <a id="hero-behind-cta" href="#lessons-section" class="hidden card bg-white text-green-900 px-8 py-5 rounded-3xl text-lg font-black shadow-xl">↩️ להשלים</a>
+        <a id="hero-class-cta" href="#lessons-section" class="hidden card bg-white text-green-900 px-8 py-5 rounded-3xl text-lg font-black shadow-xl">עם הכיתה</a>
         <a href="#sims-section" class="card border-2 border-white/40 bg-white/10 text-white px-8 py-5 rounded-3xl text-lg font-bold">🎮 סימולטורים</a>
       </div>
     </div>
@@ -505,20 +505,18 @@ function askTeacherUnlock(n){
 // השיעור הבא נעול כי המדריך/ה עוד לא פתח/ה אותו - ה-CTA מציג «ממתינים למורה»
 function waitingForTeacher(){ return unlockedThrough()<17 && !lessonUnlocked(unlockedThrough()+1); }
 function studentPassport(){ try{ return JSON.parse(GC_STORE.getItem('passport1')||'{}')||{}; }catch(e){ return {}; } }
-// הושלם = דגל completed, או passport1.done (מסונכרן - pullMine משחזר ממנו את הדגל), או resume
-// שהגיע לשלב האחרון ויש בו עלים. נתונים ישנים (לפני done/resume): שיעור לפני הנעילה עם עלים.
-function lessonDone(n){
-  if(lessonCompletedFlag(n)) return true;
-  const p=studentPassport(), r=p.resume, ls=parseInt(GC_STORE.getItem('ls'+n)||'0',10);
-  if(p.done && p.done[n]) return true;
-  if(r && r.lesson===n && r.steps && r.step>=r.steps && ls>0) return true;
-  if(!p.done && !r) return n<unlockedThrough() && ls>0;
-  return false;
+// Personal progress is independent of the lessons the teacher has opened.
+function lessonDone(n, p){
+  if(lessonCompletedFlag(n) || p.done?.[n]) return true;
+  const r=GC_ID.getResume(n,p);
+  return !!(r?.steps && r.step>=r.steps && Number(GC_STORE.getItem('ls'+n))>0);
 }
-// השיעור שבו עצרו (passport1.resume) - אם פתוח, לא הושלם ויש לו לומדה. אחרת null.
-function resumeLesson(){
-  const r=studentPassport().resume;
-  return r && lessonUnlocked(r.lesson) && !lessonDone(r.lesson) && lessonHref(r.lesson) ? r.lesson : null;
+function lessonStarted(n, p){
+  return !!GC_ID.getResume(n,p) || Number(GC_STORE.getItem('ls'+n))>0 ||
+    (n===55 && Object.keys(p.electrons55b || {}).length>0);
+}
+function lessonStatus(n, p){
+  return lessonDone(n,p) ? 'הושלם ✅' : lessonStarted(n,p) ? 'באמצע - להמשיך' : 'פתוח - התחילו!';
 }
 // מסלול לפי בית הספר של התלמיד/ה (data/roster.js, track). בלי זהות / בית ספר לא מוכר = חטיבה.
 function studentTrack(){
@@ -534,35 +532,26 @@ function lessonHref(n){
   if(studentTrack()==='elementary') return ELEMENTARY_READY.includes(n) ? 'elementary/lessons/lesson-'+lessonPad(n)+'.html' : null;
   return 'lessons/lesson-'+lessonPad(n)+'.html';
 }
-// {current: שיעור הכיתה (הפתוח הגבוה ביותר, אם לא הושלם), behind: שיעור קודם שלא הושלם}
-// - GC_ID.lessonPlan (assets/identity.js), משותף עם הניווט אחרי כניסה עם קוד
-function lessonPlanNow(){
+function lessonPlanNow(p){
   const open=n=>lessonUnlocked(n) && !!lessonHref(n);
-  if(window.GC_ID && typeof GC_ID.lessonPlan==='function') return GC_ID.lessonPlan(open, lessonDone);
-  for(let i=1;i<=17;i++){ if(open(i) && !lessonDone(i)) return {current:i, behind:null}; }
-  return {current:null, behind:null};
-}
-// שיעור הכיתה, ואם אין (כבר הושלם) - השיעור שלא הושלם. אליו מצביעים «הבא בתור» והטutorial.
-function nextLessonToDo(){
-  const p=lessonPlanNow();
-  return p.current || p.behind || null; // null = הכל הושלם / ממתינים למורה / השאר עוד לא נבנו
+  return GC_ID.lessonPlan(open, n=>lessonDone(n,p), n=>lessonStarted(n,p), p);
 }
 function renderStudentLessons(){
   const grid=document.getElementById('student-lessons-grid');
   if(!grid) return;
   const phaseBorder={1:'border-green-400',2:'border-lime-400',3:'border-sky-400',4:'border-amber-400'};
-  const plan=lessonPlanNow();
-  const next=plan.current || plan.behind || null;
+  const p=studentPassport();
+  const plan=lessonPlanNow(p);
   let doneCount=0;
   grid.innerHTML=LESSONS.map(l=>{
-    const done=lessonDone(l.n);
+    const done=lessonDone(l.n,p);
     const unlocked=lessonUnlocked(l.n);
     if(done) doneCount++;
     const border=phaseBorder[lessonPhase(l.n)];
     if(!unlocked){
       return `<button type="button" onclick="askTeacherUnlock(${l.n})" class="card bg-white rounded-2xl p-5 shadow border-t-4 ${border} text-right w-full">
         <div class="opacity-40"><p class="text-2xl mb-1">🔒</p><p class="font-black">שיעור ${l.n}</p><p class="text-xs text-gray-400">${lessonEsc(l.title)}</p>
-        <span class="text-xs text-gray-400">נעול · המורה יפתח את השיעור הבא</span></div>
+        <span class="text-xs text-gray-400">נעול</span></div>
         <span class="text-xs text-gray-500 underline">🔑 מורה? פתיחה בסיסמה</span>
       </button>`;
     }
@@ -573,13 +562,13 @@ function renderStudentLessons(){
         <span class="text-xs text-gray-500 font-bold">בקרוב</span>
       </div>`;
     }
-    const isNext=l.n===next;
-    return `<div class="card bg-white rounded-2xl p-5 shadow border-t-4 ${border} relative flex flex-col${isNext?' ring-4 ring-lime-400':''}">
-      ${done?'<div class="absolute top-2 left-2 bg-green-500 text-white text-xs font-black px-2 py-0.5 rounded-full">✅</div>':''}
-      ${isNext?'<div class="absolute top-2 left-2 bg-lime-500 text-white text-xs font-black px-2 py-0.5 rounded-full">הבא בתור</div>':''}
+    const isCurrent=l.n===plan.current;
+    return `<div class="card bg-white rounded-2xl p-5 shadow border-t-4 ${border} relative flex flex-col${isCurrent?' ring-4 ring-lime-400':''}">
+      ${done && !isCurrent?'<div class="absolute top-2 left-2 bg-green-500 text-white text-xs font-black px-2 py-0.5 rounded-full">✅</div>':''}
       <a href="${href}" class="block flex-1">
+        ${isCurrent?'<div class="inline-block bg-lime-500 text-green-900 text-xs font-black px-2 py-0.5 mb-1 rounded-full">השיעור הנוכחי של הכיתה</div>':''}
         <p class="text-2xl mb-1">${l.icon}</p><p class="font-black">שיעור ${l.n}</p><p class="text-xs text-gray-500">${lessonEsc(l.sub)}</p>
-        <span class="text-xs ${done?'text-green-600':'text-lime-600'} font-bold">${done?'הושלם ✅ · לשפר':(l.n===plan.behind?'לא הושלם - להשלים':l.n===resumeLesson()?'באמצע - להמשיך':'פתוח - התחילו!')}</span>
+        <span class="text-xs ${done?'text-green-600':'text-lime-600'} font-bold">${lessonStatus(l.n,p)}</span>
       </a>
     </div>`;
   }).join('');
@@ -588,33 +577,34 @@ function renderStudentLessons(){
   if((GC_STORE.getItem('gc_side_55')==='1' || unlockedThrough()>=6) && grid.children[4]){
     const el=studentTrack()==='elementary';
     // חטיבה: ברירת המחדל = 5.5 ביניים (5 אלקטרונים); 5.5 המורחב = קישור משני. יסודי: לומדה אחת (10).
-    const pp=(function(){ try{ return JSON.parse(GC_STORE.getItem('passport1')||'{}')||{}; }catch(err){ return {}; } })();
-    const maxE=el?45:85; void pp; // עלים של 5.5 נשמרים ב-ls55 (אקדמיית הרובוטים, 17.11.2026)
+    const maxE=el?45:85;
     const got=Math.min(maxE, parseInt(GC_STORE.getItem('ls55')||'0',10)||0);
     grid.children[4].insertAdjacentHTML('afterend', `<div class="card bg-indigo-50 rounded-2xl p-5 shadow border-t-4 border-indigo-400 relative flex flex-col">
       <div class="absolute top-2 left-2 bg-lime-300 text-lime-900 text-xs font-black px-2 py-0.5 rounded-full">🤖 אקדמיה 1/4</div>
       <a href="${el?'elementary/lessons/lesson-05-5.html':'lessons/lesson-05-5-basic.html'}" class="block flex-1">
         <p class="text-2xl mb-1">🤖❤️</p><p class="font-black">שיעור 5.5</p><p class="text-xs text-gray-500">מהאטום לחוק אוהם · סגור – אבל לא קצר</p>
-        <span class="text-xs text-indigo-700 font-bold">${got?'🌿 '+got+'/'+maxE+' עלים':'פתוח - התחילו!'}</span>
+        <span class="text-xs text-indigo-700 font-bold"> ${lessonStatus(55,p)}${got?' · 🌿 '+got+'/'+maxE+' עלים':''}</span>
       </a>
       ${el?'':'<a href="lessons/lesson-05-5.html" class="text-xs text-indigo-500 underline mt-1">🚀 רוצים עוד? הגרסה המורחבת</a>'}
     </div>`);
   }
   const note=document.getElementById('lessons-progress-note');
-  if(note) note.textContent = doneCount>0 ? `הושלמו ${doneCount} מתוך 17 שיעורים` : 'לחצו על שיעור 1 כדי להתחיל';
-  // CTA ב-hero: שיעור הכיתה ראשי; אם יש גם שיעור קודם שלא הושלם - כפתור שני «להשלים» (בחירה)
+  const continuing=plan.next && lessonStarted(plan.next,p);
+  if(note) note.textContent = doneCount>0 ? `הושלמו ${doneCount} מתוך 17 שיעורים` :
+    plan.next ? `לחצו על שיעור ${plan.next} כדי ${continuing?'להמשיך':'להתחיל'}` : '';
   const cta=document.getElementById('hero-next-cta');
-  const behindCta=document.getElementById('hero-behind-cta');
-  if(behindCta){
-    const show=!!(plan.current && plan.behind);
-    behindCta.classList.toggle('hidden', !show);
-    if(show){ behindCta.href=lessonHref(plan.behind); behindCta.textContent='↩️ להשלים את שיעור '+plan.behind; }
+  const classCta=document.getElementById('hero-class-cta');
+  if(classCta){
+    const show=!!(plan.current && plan.current!==plan.next && !lessonDone(plan.current,p));
+    classCta.classList.toggle('hidden', !show);
+    if(show){ classCta.href=lessonHref(plan.current); classCta.textContent='עם הכיתה - שיעור '+plan.current; }
+    else { classCta.href='#lessons-section'; classCta.textContent='עם הכיתה'; }
   }
   if(cta){
-    if(plan.current && plan.behind){ cta.href=lessonHref(plan.current); cta.textContent='🚀 להמשיך עם הכיתה - שיעור '+plan.current; }
-    else if(plan.current && plan.current===resumeLesson()){ cta.href=lessonHref(plan.current); cta.textContent='🚀 להמשיך משיעור '+plan.current; }
-    else if(plan.current){ cta.href=lessonHref(plan.current); cta.textContent='🚀 '+(doneCount>0?'להמשיך לשיעור ':'להתחיל בשיעור ')+plan.current; }
-    else if(plan.behind){ cta.href=lessonHref(plan.behind); cta.textContent='↩️ להשלים את שיעור '+plan.behind; }
+    if(plan.next){
+      cta.href=lessonHref(plan.next);
+      cta.textContent='🚀 '+(continuing?'להמשיך בשיעור ':'להתחיל בשיעור ')+plan.next;
+    }
     else { cta.href='#lessons-section'; cta.textContent = doneCount>=17 ? '🏆 כל השיעורים הושלמו!' : waitingForTeacher() ? '⏳ ממתינים למורה' : '✅ כל הכבוד! השיעור הבא בקרוב'; }
   }
 }
@@ -652,12 +642,14 @@ function maybeStartHomeTutorial(){
   function ready(){
     if(document.getElementById('gc-id-modal')){ setTimeout(ready,300); return; }
     if(!window.GC || !GC.Tutorial) return;
-    const next=nextLessonToDo()||1; // שיעור הכיתה (או השיעור שלא הושלם)
+    const p=studentPassport();
+    const next=lessonPlanNow(p).next;
+    if(!next) return;
     GC.Tutorial.start('home', [
       { target: null, emoji: '🌱', wait: 'next',
         text: 'פה הבית של גדלים למחר.' },
       { target: '#student-lessons-grid a[href="'+(lessonHref(next)||'lessons/lesson-01.html')+'"]', emoji: '🚀', wait: 'click',
-        text: 'לחצו על שיעור '+next+' כדי '+(next===1?'להתחיל':'להמשיך')+'.' },
+        text: 'לחצו על שיעור '+next+' כדי '+(lessonStarted(next,p)?'להמשיך':'להתחיל')+'.' },
     ]);
   }
   if(document.readyState==='complete') ready();

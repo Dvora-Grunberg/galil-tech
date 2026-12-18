@@ -132,6 +132,8 @@
     }
     const unlocked=Math.max(Number(data.getItem('gc_unlocked_through'))||1, Number(row.unlocked_through)||1);
     data.setItem('gc_unlocked_through',unlocked);
+    // The class can move back even when personal access stays higher.
+    data.setItem('gc_class_unlocked_through',Number(row.class_unlocked_through)||0);
     if (row.class_closed_from) data.setItem('gc_closed_from',Number(row.class_closed_from)||0);
     else data.removeItem('gc_closed_from');
     if (String(row.class_side_quests||'').split(',').includes('55')) data.setItem('gc_side_55','1');
@@ -140,8 +142,7 @@
     if (conflict) {
       if (document.body) warnConflict(); else document.addEventListener('DOMContentLoaded',warnConflict);
     } else {
-      // Inferred legacy completion and formatting alone are not edits. Do not
-      // write them back on logout or merge stale server fields into a local edit.
+      // Normalizing the loaded passport alone must not trigger a write on logout.
       if (loadedPassport) {
         mergePassport(remote.passport1);
         remote.passport1=canonical(data.getItem('passport1'));
@@ -173,31 +174,17 @@
         merged.done = Object.assign({}, merged.done, { [i]: 1 });
       }
     }
-    // תלמידים מלפני resume/done (למשל מי שכבר עשו שיעורים 1-3): אין מיקום שמור ואין דגלים.
-    // מסיקים «הושלם» לשיעור עם עלים שלפני gc_unlocked_through (באותה תקופה השיעור הבא נפתח
-    // רק בסיום), ושיעור עם עלים בגבול הנעילה = השיעור שבו עצרו. רץ רק כשאין done וגם אין resume.
-    if (!merged.done && !merged.resume) {
-      const unlocked = parseInt(data.getItem('gc_unlocked_through') || '1', 10) || 1;
-      const done = {};
-      let lastTouched = 0;
-      for (let i = 1; i <= 17; i++) {
-        if (parseInt(data.getItem('ls' + i) || '0', 10) > 0) {
-          lastTouched = i;
-          if (i < unlocked) done[i] = 1;
-        }
-      }
-      if (Object.keys(done).length) merged.done = done;
-      if (lastTouched && !done[lastTouched]) merged.resume = { lesson: lastTouched, step: 1, steps: 0, ts: 0 };
-    }
+    // A score alone records activity. Opening a later lesson never completes an earlier one.
     if (Object.keys(merged).length) data.setItem('passport1', JSON.stringify(merged));
     // «הושלם» גם בלי דגל מקומי: done מהגיליון, או resume שהגיע לשלב האחרון ויש בו עלים.
     // לא נוגעים בעלים ולא ב-gc_unlocked_through (הנעילה נשארת של המורה).
     Object.keys(merged.done || {}).forEach(function (k) {
       if (merged.done[k]) data.setItem('lesson' + k + '_completed', '1');
     });
-    const r = merged.resume;
-    if (r && r.lesson && r.steps && r.step >= r.steps && parseInt(data.getItem('ls' + r.lesson) || '0', 10) > 0) {
-      data.setItem('lesson' + r.lesson + '_completed', '1');
+    for (const r of [...Object.values(merged.resumeByLesson || {}), merged.resume]) {
+      if (r && r.lesson && r.steps && r.step >= r.steps && Number(data.getItem('ls' + r.lesson)) > 0) {
+        data.setItem('lesson' + r.lesson + '_completed', '1');
+      }
     }
   }
 
@@ -487,6 +474,7 @@
           .then(function (r) {
             if (!r || !r.ok) return r || { ok: false };
             raise();
+            data.setItem('gc_class_unlocked_through', Number(r.unlocked_through) || n);
             if (!r.closed_from) data.removeItem('gc_closed_from');
             else data.setItem('gc_closed_from', r.closed_from);
             return { ok: true, forClass: true };
@@ -596,6 +584,7 @@
       return data.getItem('gc_side_55') === '1' || GC_SYNC.unlockedThrough() >= 6;
     };
     if (allowed()) return;
+    window.GC_LESSON_LOCKED = true;
     const hide = document.createElement('style');
     hide.textContent = 'body{visibility:hidden!important}';
     document.head.appendChild(hide);
@@ -612,7 +601,7 @@
       hide.remove();
     };
     const decide = function () {
-      if (allowed()) { hide.remove(); return; }
+      if (allowed()) { window.GC_LESSON_LOCKED = false; hide.remove(); return; }
       if (document.body) lock(); else document.addEventListener('DOMContentLoaded', lock);
     };
     const c = cfg();
