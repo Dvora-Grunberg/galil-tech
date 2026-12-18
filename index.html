@@ -521,12 +521,15 @@ function waitingForTeacher(){ return unlockedThrough()<17 && !lessonUnlocked(unl
 function studentPassport(){ try{ return JSON.parse(GC_STORE.getItem('passport1')||'{}')||{}; }catch(e){ return {}; } }
 // Personal progress is independent of the lessons the teacher has opened.
 function lessonDone(n, p){
-  if(lessonCompletedFlag(n) || p.done?.[n]) return true;
-  const r=GC_ID.getResume(n,p);
-  return !!(r?.steps && r.step>=r.steps && Number(GC_STORE.getItem('ls'+n))>0);
+  return GC.wasLessonDone(studentTrack(),n,p);
+}
+function retryLink(n,p,href){
+  const label=GC.retryLabel(studentTrack(),n,p.lessonProgress?.[studentTrack()+':'+n] || null);
+  const lesson=n===55?'5.5':n===5.5?'5.5 המורחב':n;
+  return label?`<a class="gc-improve" href="${href}?retry=1" aria-label="${label} · שיעור ${lesson}">${label}</a>`:'';
 }
 function lessonStarted(n, p){
-  return !!GC_ID.getResume(n,p) || Number(GC_STORE.getItem('ls'+n))>0 ||
+  return !!p.lessonProgress?.[studentTrack()+':'+n]?.updated || !!GC_ID.getResume(n,p) || Number(GC_STORE.getItem('ls'+n))>0 ||
     (n===55 && Object.keys(p.electrons55b || {}).length>0);
 }
 function lessonStatus(n, p){
@@ -584,6 +587,7 @@ function renderStudentLessons(){
         <p class="text-2xl mb-1">${l.icon}</p><p class="font-black">שיעור ${l.n}</p><p class="text-xs text-gray-500">${lessonEsc(l.sub)}</p>
         <span class="text-xs ${done?'text-green-600':'text-lime-600'} font-bold">${lessonStatus(l.n,p)}</span>
       </a>
+      ${done?retryLink(l.n,p,href):''}
     </div>`;
   }).join('');
   // שיעור 5.5 (Side Quest) - כרטיס אחרי שיעור 5, רק כשהמדריך/ה פתח/ה (gc_side_55 מ-pullMine)
@@ -599,7 +603,8 @@ function renderStudentLessons(){
         <p class="text-2xl mb-1">🤖❤️</p><p class="font-black">שיעור 5.5</p><p class="text-xs text-gray-500">מהאטום לחוק אוהם · סגור – אבל לא קצר</p>
         <span class="text-xs text-indigo-700 font-bold"> ${lessonStatus(55,p)}${got?' · 🌿 '+got+'/'+maxE+' עלים':''}</span>
       </a>
-      ${el?'':'<a href="lessons/lesson-05-5.html" class="text-xs text-indigo-500 underline mt-1">🚀 רוצים עוד? הגרסה המורחבת</a>'}
+      ${retryLink(55,p,el?'elementary/lessons/lesson-05-5.html':'lessons/lesson-05-5-basic.html')}
+      ${el?'':'<a href="lessons/lesson-05-5.html" class="text-xs text-indigo-500 underline mt-1">🚀 רוצים עוד? הגרסה המורחבת</a>'+retryLink(5.5,p,'lessons/lesson-05-5.html')}
     </div>`);
   }
   // The optional 5.5 card does not add a lesson to the main progress total.
@@ -634,8 +639,7 @@ window.addEventListener('gc:identity', renderStudentLessons);
 // ── HERO LEAVES ──
 // leaves_earned = סכום כל ה-ls{N} (מצטבר, קובע רמה, לעולם לא יורד)
 function renderHeroLeaves(){
-  let leavesEarned=0;
-  for(let i=1;i<=17;i++){ leavesEarned+=parseInt(GC_STORE.getItem('ls'+i)||'0'); } leavesEarned+=parseInt(GC_STORE.getItem('ls55')||'0');
+  const leavesEarned=GC.getLeavesEarned();
   document.getElementById('hero-lv').textContent=leavesEarned;
   const lvls=[[0,'🌱 זרע'],[150,'🌿 שתיל'],[400,'🌳 צמח צעיר'],[700,'🌻 פורח'],[1050,'🏆 חקלאי העתיד']];
   document.getElementById('hero-lvl').textContent='רמה: '+lvls.filter(l=>leavesEarned>=l[0]).pop()[1];

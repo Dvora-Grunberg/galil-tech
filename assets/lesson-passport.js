@@ -50,7 +50,7 @@
   // Returns true on the first award, false on correction, null for stale pages.
   // The record itself is evidence for old passports without explicit award keys.
   function commit(activity, change) {
-    if (!available()) return null;
+    if (GC.restoringLesson || !available()) return null;
     const p = JSON.parse(GC_STORE.getItem('passport1') || '{}');
     const previouslySaved = change(p);
     const key = prefix + activity;

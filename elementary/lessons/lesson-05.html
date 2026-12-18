@@ -15,6 +15,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../../data/sheets-config.js"></script>
   <script src="../../assets/sheets-sync.js"></script>
+  <script src="../../assets/lesson-progress.js"></script>
   <script src="../../assets/lesson-passport.js"></script>
   <style>
     /* ── סגנונות ייחודיים לשיעור 5 יסודי ── */
@@ -191,7 +192,7 @@
 
     <div id="aq1-wrap" class="reveal bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-3">❓ מה הדגים נותנים לצמחים?</p>
-      <div class="grid gap-3" id="aq1">
+      <div class="grid gap-3" id="aq1" data-retry-context="במערכת האקוופוניקה המים עוברים מהדגים אל הצמחים וחוזרים לדגים.">
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'aq1')">☀️ אור</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,true,'aq1')" data-correct="true">🍲 «אוכל», מהלכלוך שלהם</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'aq1')">🪨 אדמה</div>
@@ -259,9 +260,9 @@
       <div class="flex justify-between text-xs text-gray-400 mt-1" dir="ltr"><span>1 🍋</span><span>7 💧</span><span>13 🧼</span></div>
     </div>
 
-    <div id="ph1-wrap" class="reveal bg-white border-2 border-gray-100 rounded-2xl p-5">
+    <div id="ph1-wrap" data-match="ph-found" class="reveal bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-3">❓ הצמח הכי מרוצה כשהמים...</p>
-      <div class="grid gap-3" id="ph1">
+      <div class="grid gap-3" id="ph1" data-retry-prompt="לפי סקלת ה־pH בשיעור, באילו מים השתיל שלנו גדל הכי טוב?">
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'ph1')">🍋 חמוצים מאוד, כמו לימון</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,true,'ph1')" data-correct="true">🌱 קצת חמוצים, בערך 6</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'ph1')">🧼 סבוניים מאוד</div>
@@ -303,7 +304,7 @@
     <div class="bg-white border-2 border-gray-100 rounded-2xl p-5 mb-5">
       <p class="font-bold text-lg mb-1">❓ מד ה-EC מראה שהמים <u>חלשים מדי</u>, יש בהם מעט אוכל. מה עושים?</p>
       <p class="text-sm text-gray-500 mb-3">רמז: בכיתה שלנו יש כלל.</p>
-      <div class="grid gap-3" id="ec1">
+      <div class="grid gap-3" id="ec1" data-retry-context="חשבו על כללי הבטיחות בכיתה.">
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'ec1')">🧪 מוסיפים בעצמנו הרבה דשן</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,true,'ec1')" data-correct="true">🙋 קוראים למורה, שיוסיף קצת דשן</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'ec1')">🚰 שופכים את כל המים</div>
@@ -533,7 +534,12 @@ function dropAny(e, zone) {
 }
 
 // ── STEP 3: סליידר pH ──
-let phFound = false;
+// Keep the question unlocked even if the slider moved out of range afterwards.
+const phQuestion = document.getElementById('ph1-wrap');
+phQuestion.restoreMatch = () => {
+  phQuestion.dataset.filled = '1';
+  GC.reveal('ph1-wrap');
+};
 function phMove(v) {
   const x = parseFloat(v);
   document.getElementById('ph-val').textContent = x;
@@ -546,9 +552,8 @@ function phMove(v) {
   else               { face = '😖'; msg = 'סבוני מאוד! ממש לא בשביל צמחים.'; }
   document.getElementById('ph-face').textContent = face;
   document.getElementById('ph-msg').textContent = msg;
-  if (!phFound && x >= 5.5 && x <= 6.5) {
-    phFound = true;
-    GC.reveal('ph1-wrap');
+  if (!phQuestion.dataset.filled && x >= 5.5 && x <= 6.5) {
+    phQuestion.restoreMatch();
     mascotSay('מצאתם את האזור הירוק! 😊', '🌱');
   }
 }
@@ -638,6 +643,15 @@ function init() {
   GC.lessonPassport.restore((p, entry) => ({
     'm-height':entry.height, 'm-leaves':entry.leaves, 'm-ph':entry.ph, 'm-ec':entry.ec, 'm-obs':entry.obs
   }));
+  // Refresh the indicators without firing inputs or submitting a measurement.
+  function refreshZones() {
+    if (!window.GC_LESSON_LOCKED && GC_ID.current() && !GC_ID.staleLesson()) {
+      zone('ph');
+      zone('ec');
+    }
+  }
+  refreshZones();
+  GC_SYNC.hydrated.then(refreshZones);
 }
 
 // ── TUTORIAL (פעם אחת, id l05e) - סקלה + סליידר (פיצ'ר חדש) ──

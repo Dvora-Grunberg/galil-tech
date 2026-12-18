@@ -13,6 +13,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
     .step-panel{display:none;animation:fadeUp .4s ease;}
@@ -159,26 +160,26 @@
     <div class="space-y-4" id="q-c1">
       <div>
         <p class="font-bold text-gray-700 mb-2">1. חוט אחד נפל מהנורית. הנורית לא נדלקת.</p>
-        <div class="grid grid-cols-3 gap-2" id="q-c1-a">
-          <div class="qopt" onclick="pickC('a',this,'closed')">✅ סגור</div>
-          <div class="qopt" onclick="pickC('a',this,'open')">⭕ פתוח</div>
-          <div class="qopt" onclick="pickC('a',this,'short')">💥 קצר</div>
+        <div class="grid grid-cols-3 gap-2" id="q-c1-a" data-retry data-retry-context="איזה מצב מתואר כאן — מעגל סגור, מעגל פתוח או קצר?">
+          <div class="qopt" data-ok="0" data-retry-label="סגור" onclick="pickPractice('c1-a',this)">✅ סגור</div>
+          <div class="qopt" data-ok="1" data-retry-label="פתוח" onclick="pickPractice('c1-a',this)">⭕ פתוח</div>
+          <div class="qopt" data-ok="0" data-retry-label="קצר" onclick="pickPractice('c1-a',this)">💥 קצר</div>
         </div>
       </div>
       <div>
         <p class="font-bold text-gray-700 mb-2">2. חוט מחבר ישר את 3V3 ל-GND. הלוח מתחמם.</p>
-        <div class="grid grid-cols-3 gap-2" id="q-c1-b">
-          <div class="qopt" onclick="pickC('b',this,'closed')">✅ סגור</div>
-          <div class="qopt" onclick="pickC('b',this,'open')">⭕ פתוח</div>
-          <div class="qopt" onclick="pickC('b',this,'short')">💥 קצר</div>
+        <div class="grid grid-cols-3 gap-2" id="q-c1-b" data-retry data-retry-context="איזה מצב מתואר כאן — מעגל סגור, מעגל פתוח או קצר?">
+          <div class="qopt" data-ok="0" data-retry-label="סגור" onclick="pickPractice('c1-b',this)">✅ סגור</div>
+          <div class="qopt" data-ok="0" data-retry-label="פתוח" onclick="pickPractice('c1-b',this)">⭕ פתוח</div>
+          <div class="qopt" data-ok="1" data-retry-label="קצר" onclick="pickPractice('c1-b',this)">💥 קצר</div>
         </div>
       </div>
       <div>
         <p class="font-bold text-gray-700 mb-2">3. החשמל יוצא, עובר בנורית וחוזר. הנורית דולקת.</p>
-        <div class="grid grid-cols-3 gap-2" id="q-c1-c">
-          <div class="qopt" onclick="pickC('c',this,'closed')">✅ סגור</div>
-          <div class="qopt" onclick="pickC('c',this,'open')">⭕ פתוח</div>
-          <div class="qopt" onclick="pickC('c',this,'short')">💥 קצר</div>
+        <div class="grid grid-cols-3 gap-2" id="q-c1-c" data-retry data-retry-context="איזה מצב מתואר כאן — מעגל סגור, מעגל פתוח או קצר?">
+          <div class="qopt" data-ok="1" data-retry-label="סגור" onclick="pickPractice('c1-c',this)">✅ סגור</div>
+          <div class="qopt" data-ok="0" data-retry-label="פתוח" onclick="pickPractice('c1-c',this)">⭕ פתוח</div>
+          <div class="qopt" data-ok="0" data-retry-label="קצר" onclick="pickPractice('c1-c',this)">💥 קצר</div>
         </div>
       </div>
     </div>
@@ -206,12 +207,12 @@
     <h3 class="text-xl font-black text-slate-800 mb-1">🎮 מיינו לשלוש קופסאות</h3>
     <p class="text-sm text-gray-500 mb-4">לחצו על כרטיס, ואז על הקופסה שאליה הוא שייך.</p>
     <div class="flex flex-wrap gap-2 justify-center mb-5" id="chips">
-      <div class="chip" data-bin="in" onclick="selChip(this)">💧 חיישן לחות קרקע</div>
-      <div class="chip" data-bin="out" onclick="selChip(this)">🚦 נורית צבעונית</div>
-      <div class="chip" data-bin="dec" onclick="selChip(this)">📜 "אם האדמה יבשה – תזעיק"</div>
-      <div class="chip" data-bin="in" onclick="selChip(this)">👆 חוט מגע</div>
-      <div class="chip" data-bin="out" onclick="selChip(this)">🔊 זמזם</div>
-      <div class="chip" data-bin="out" onclick="selChip(this)">🚰 ברז שנפתח</div>
+      <div class="chip" data-match="sensor" data-bin="in" onclick="selChip(this)">💧 חיישן לחות קרקע</div>
+      <div class="chip" data-match="led" data-bin="out" onclick="selChip(this)">🚦 נורית צבעונית</div>
+      <div class="chip" data-match="rule" data-bin="dec" onclick="selChip(this)">📜 "אם האדמה יבשה – תזעיק"</div>
+      <div class="chip" data-match="touch" data-bin="in" onclick="selChip(this)">👆 חוט מגע</div>
+      <div class="chip" data-match="buzzer" data-bin="out" onclick="selChip(this)">🔊 זמזם</div>
+      <div class="chip" data-match="valve" data-bin="out" onclick="selChip(this)">🚰 ברז שנפתח</div>
     </div>
     <div class="grid grid-cols-3 gap-3">
       <div class="bin" id="bin-in" onclick="dropChip('in')"><p class="font-black text-sky-800 text-center mb-2">👂 קלט</p></div>
@@ -250,16 +251,16 @@
   <div class="bg-white rounded-3xl shadow-lg p-6 mb-6">
     <h3 class="text-xl font-black text-slate-800 mb-3">❓ שתי שאלות</h3>
     <p class="font-bold text-gray-700 mb-2">1. חיישן הלחות שנחבר בשיעור 6 מחזיר מספר בין 0 ל-65535. הוא דומה ל...</p>
-    <div class="grid grid-cols-2 gap-2 mb-2" id="q-ad1">
-      <div class="qopt" onclick="pickQ('ad1',this,false)">💡 מתג אור (דולק/כבוי)</div>
-      <div class="qopt" onclick="pickQ('ad1',this,true)">⛽ מד דלק (טווח של ערכים)</div>
+    <div class="grid grid-cols-2 gap-2 mb-2" id="q-ad1" data-retry data-retry-prompt="חיישן הלחות מחזיר מספר בין 0 ל־65535. למה הוא דומה?">
+      <div class="qopt" data-ok="0" onclick="pickPractice('ad1',this)">💡 מתג אור (דולק/כבוי)</div>
+      <div class="qopt" data-ok="1" onclick="pickPractice('ad1',this)">⛽ מד דלק (טווח של ערכים)</div>
     </div>
     <div id="fb-ad1" class="hidden mb-4 rounded-xl p-3 text-sm"></div>
     <div class="reveal" id="ad2-wrap">
       <p class="font-bold text-gray-700 mb-2">2. חוט המגע (שנפגוש בשיעור 7) מחזיר...</p>
-      <div class="grid grid-cols-2 gap-2" id="q-ad2">
-        <div class="qopt" onclick="pickQ('ad2',this,true)">כן / לא</div>
-        <div class="qopt" onclick="pickQ('ad2',this,false)">מספר בין 0 ל-65535</div>
+      <div class="grid grid-cols-2 gap-2" id="q-ad2" data-retry data-retry-prompt="אילו ערכים מחזיר חוט המגע?">
+        <div class="qopt" data-ok="1" onclick="pickPractice('ad2',this)">כן / לא</div>
+        <div class="qopt" data-ok="0" onclick="pickPractice('ad2',this)">מספר בין 0 ל-65535</div>
       </div>
       <div id="fb-ad2" class="hidden mt-2 rounded-xl p-3 text-sm"></div>
     </div>
@@ -304,17 +305,17 @@
     </div>
 
     <div class="grid md:grid-cols-2 gap-3 mt-6">
-      <div class="mission" id="m-dim">🎯 <b>משימה 1:</b> נורית <b>חלשה</b> (במצב "מהר") – בין 10% ל-30%</div>
-      <div class="mission" id="m-bright">🎯 <b>משימה 2:</b> נורית <b>חזקה</b> (במצב "מהר") – בין 70% ל-100%</div>
+      <div class="mission" id="m-dim" data-match="dim">🎯 <b>משימה 1:</b> נורית <b>חלשה</b> (במצב "מהר") – בין 10% ל-30%</div>
+      <div class="mission" id="m-bright" data-match="bright">🎯 <b>משימה 2:</b> נורית <b>חזקה</b> (במצב "מהר") – בין 70% ל-100%</div>
     </div>
     <div id="fb-pwm" class="hidden mt-4 rounded-xl p-4 text-sm"></div>
 
     <div class="reveal mt-5" id="pwm-q-wrap">
       <p class="font-bold text-gray-700 mb-2">❓ ב-50%, מה באמת קורה לנורית?</p>
-      <div class="grid md:grid-cols-3 gap-2" id="q-p1">
-        <div class="qopt" onclick="pickQ('p1',this,false)">היא מקבלת חצי מתח כל הזמן</div>
-        <div class="qopt" onclick="pickQ('p1',this,true)">דולקת חצי מהזמן – והעין רואה "חצי חזק"</div>
-        <div class="qopt" onclick="pickQ('p1',this,false)">היא נשרפת</div>
+      <div class="grid md:grid-cols-3 gap-2" id="q-p1" data-retry data-retry-context="הבקר מפעיל את הנורית במצב PWM מהיר.">
+        <div class="qopt" data-ok="0" onclick="pickPractice('p1',this)">היא מקבלת חצי מתח כל הזמן</div>
+        <div class="qopt" data-ok="1" onclick="pickPractice('p1',this)">דולקת חצי מהזמן – והעין רואה "חצי חזק"</div>
+        <div class="qopt" data-ok="0" onclick="pickPractice('p1',this)">היא נשרפת</div>
       </div>
       <div id="fb-p1" class="hidden mt-2 rounded-xl p-3 text-sm"></div>
     </div>
@@ -362,9 +363,9 @@ bz = PWM(Pin(5), freq=1000, duty_u16=32768)  # 50%</pre>
       <div>
         <p class="font-bold text-center text-gray-700 mb-2">🌡️ חיישן</p>
         <div class="space-y-2">
-          <div class="pin" data-s="VCC" onclick="selPin(this)">VCC</div>
-          <div class="pin" data-s="GND" onclick="selPin(this)">GND</div>
-          <div class="pin" data-s="AOUT" onclick="selPin(this)">AOUT</div>
+          <div class="pin" data-s="VCC" data-match="VCC" onclick="selPin(this)">VCC</div>
+          <div class="pin" data-s="GND" data-match="GND" onclick="selPin(this)">GND</div>
+          <div class="pin" data-s="AOUT" data-match="AOUT" onclick="selPin(this)">AOUT</div>
         </div>
       </div>
       <div>
@@ -404,10 +405,10 @@ bz = PWM(Pin(5), freq=1000, duty_u16=32768)  # 50%</pre>
     <h2 class="text-2xl font-black text-slate-800 mb-1">🇮🇱 זוכרים את Growee?</h2>
     <p class="text-gray-600 mb-3">בשיעור 5 הכרנו את Growee – מכשיר ישראלי שמנטר ומאזן pH ו-EC אוטומטית, 24/7, מהסמארטפון. מה שעשיתם ביד – הוא עושה לבד.</p>
     <p class="font-bold text-gray-700 mb-2">❓ מה ה<b>קלט</b> במכשיר של Growee?</p>
-    <div class="grid md:grid-cols-3 gap-2" id="q-g1">
-      <div class="qopt" onclick="pickQ('g1',this,true)">מדידה של pH ו-EC במים</div>
-      <div class="qopt" onclick="pickQ('g1',this,false)">התראה לסמארטפון</div>
-      <div class="qopt" onclick="pickQ('g1',this,false)">החלטה אם להוסיף דשן</div>
+    <div class="grid md:grid-cols-3 gap-2" id="q-g1" data-retry-context="Growee בודק את מי הגידול, מחליט אם צריך לאזן אותם ושולח התראה לטלפון.">
+      <div class="qopt" data-ok="1" onclick="pickPractice('g1',this)">מדידה של pH ו-EC במים</div>
+      <div class="qopt" data-ok="0" onclick="pickPractice('g1',this)">התראה לסמארטפון</div>
+      <div class="qopt" data-ok="0" onclick="pickPractice('g1',this)">החלטה אם להוסיף דשן</div>
     </div>
     <div id="fb-g1" class="hidden mt-2 rounded-xl p-3 text-sm"></div>
   </div>
@@ -417,15 +418,15 @@ bz = PWM(Pin(5), freq=1000, duty_u16=32768)  # 50%</pre>
     <p class="text-sm text-gray-500 mb-4">הערכה <b>לא מחוברת ל-USB</b>. סמנו כל משימה אחרי שהמורה אישר/ה.</p>
     <div class="space-y-3">
       <label class="mission flex gap-3 items-start cursor-pointer" id="pm-pins">
-        <input type="checkbox" class="mt-1 w-5 h-5" onchange="projCheck('pins',this)">
+        <input type="checkbox" id="check-pins" class="mt-1 w-5 h-5" onchange="projCheck('pins',this)">
         <span><b>ציד פינים:</b> מצאנו על הלוח 3V3, GND, 5V ו-GPIO 6, ועל החיישן VCC, GND, AOUT, והנחנו ליד כל אחד את הכרטיס שלו. <span class="text-yellow-700 font-bold">⚡1</span></span>
       </label>
       <label class="mission flex gap-3 items-start cursor-pointer" id="pm-err">
-        <input type="checkbox" class="mt-1 w-5 h-5" onchange="projCheck('err',this)">
+        <input type="checkbox" id="check-err" class="mt-1 w-5 h-5" onchange="projCheck('err',this)">
         <span><b>מצאו את הטעות:</b> זיהינו את שלוש טעויות החיווט שהמורה הקרין/ה, והסברנו מה היה קורה. <span class="text-yellow-700 font-bold">⚡2</span></span>
       </label>
       <label class="mission flex gap-3 items-start cursor-pointer" id="pm-pwmc">
-        <input type="checkbox" class="mt-1 w-5 h-5" onchange="projCheck('pwmc',this)">
+        <input type="checkbox" id="check-pwmc" class="mt-1 w-5 h-5" onchange="projCheck('pwmc',this)">
         <span><b>PWM בפועל:</b> ראינו את ניסוי הפנס ואת הנורית (או הזמזם) משנים עוצמה. <span class="text-yellow-700 font-bold">⚡1</span></span>
       </label>
     </div>
@@ -485,8 +486,8 @@ bz = PWM(Pin(5), freq=1000, duty_u16=32768)  # 50%</pre>
     <h3 class="text-xl font-black text-slate-800 mb-2">🔮 שאלה לשיעור 6</h3>
     <p class="text-gray-700 mb-3">החיישן ישלח לפין 6 מספר בין 0 ל-65535. <b>כשהאדמה יבשה – המספר יהיה גבוה או נמוך?</b> נחשו. התשובה בשיעור 6.</p>
     <div class="grid grid-cols-2 gap-2" id="q-tz">
-      <div class="qopt" onclick="teaser(this,'high')">⬆️ גבוה</div>
-      <div class="qopt" onclick="teaser(this,'low')">⬇️ נמוך</div>
+      <div class="qopt" data-guess="high" onclick="teaser(this,'high')">⬆️ גבוה</div>
+      <div class="qopt" data-guess="low" onclick="teaser(this,'low')">⬇️ נמוך</div>
     </div>
     <div id="fb-tz" class="hidden mt-2 rounded-xl p-3 text-sm bg-indigo-50 border border-indigo-200"></div>
   </div>
@@ -503,6 +504,10 @@ bz = PWM(Pin(5), freq=1000, duty_u16=32768)  # 50%</pre>
 const TOTAL=7;
 let cur=1;
 const sName=GC.getStudentName();
+const owner=GC_ID.epoch(), student=!!GC_ID.getIdentity();
+const active=()=>GC_ID.current() && owner===GC_ID.epoch() && student===!!GC_ID.getIdentity() &&
+  !GC_ID.staleLesson() && !window.GC_LESSON_LOCKED;
+let progress;
 // אלקטרונים: passport1.electrons55 = {פריט: משקל}. נשמר בדרכון (מסונכרן לגיליון), לא נוגע ב-ls* ובעלים.
 // לכל פריט יש משקל קבוע – הסכום המקסימלי הוא 10, ופריט שנאסף לא נאסף שוב ולא יורד.
 const E_W={c1:1,io:1,ad:1,pwm:1,wire:1,pins:1,err:2,pwmc:1,teaser:1};
@@ -510,6 +515,7 @@ function getE(){const e=GC.getPassport('electrons55');return (e&&typeof e==='obj
 function totalE(){const e=getE();let t=0;for(const k in E_W)if(e[k])t+=E_W[k];return t;}
 function showE(){document.getElementById('ec').textContent=totalE();}
 function earnE(id){
+  if(GC.restoringLesson || !active())return;
   const e=Object.assign({},getE());
   if(e[id])return;
   e[id]=E_W[id];
@@ -575,28 +581,18 @@ function drawCircuit(){
   document.getElementById('btn-sw').textContent=swClosed?'🔘 פתחו את המתג':'🔘 סגרו את המתג';
   document.getElementById('btn-short').textContent=shorted?'✂️ הסירו את חוט הקיצור':'⚠️ הוסיפו חוט "קיצור דרך"';
 }
-function toggleSwitch(){swClosed=!swClosed;drawCircuit();}
-function toggleShort(){shorted=!shorted;drawCircuit();if(shorted&&swClosed)GC.mascotSay('קצר! זה בדיוק מה שאסור בלוח האמיתי 🔥','😱');}
-const cAns={a:'open',b:'short',c:'closed'};const cOk={};
+function rememberSwitches(){
+  if (!progress || GC.restoringLesson || !active()) return;
+  Object.assign(progress.state.fields, {swClosed, shorted, fast});
+  progress.persist();
+}
+function toggleSwitch(){swClosed=!swClosed;drawCircuit();rememberSwitches();}
+function toggleShort(){shorted=!shorted;drawCircuit();rememberSwitches();if(shorted&&swClosed)GC.mascotSay('קצר! זה בדיוק מה שאסור בלוח האמיתי 🔥','😱');}
 const cMsg={
   a:{ok:'✅ נכון – חוט נפל = הצינור קטוע = מעגל פתוח.',bad:'💡 כשחוט נפל, הדרך לא שלמה. איך קוראים לזה?'},
   b:{ok:'✅ נכון – זה קצר. בגלל זה כלל מספר 1: לעולם לא 3V3 ישר ל-GND.',bad:'💡 החשמל עוקף את כל הרכיבים ומתחמם. איך קוראים לזה?'},
   c:{ok:'✅ נכון – דרך שלמה דרך הרכיב = מעגל סגור.',bad:'💡 החשמל יוצא, עובר בנורית וחוזר. זה המצב התקין.'},
 };
-function pickC(q,el,val){
-  if(cOk[q])return;
-  const grid=document.getElementById('q-c1-'+q);
-  grid.querySelectorAll('.qopt').forEach(o=>o.classList.remove('wrong'));
-  if(val===cAns[q]){
-    cOk[q]=true;el.classList.add('correct');grid.querySelectorAll('.qopt').forEach(o=>o.classList.add('locked'));
-    fb('c1',true,cMsg[q].ok);
-  }else{el.classList.add('wrong');fb('c1',false,cMsg[q].bad);}
-  if(cOk.a&&cOk.b&&cOk.c){
-    fb('c1',true,'🎉 שלוש מתוך שלוש! "סגור – אבל לא קצר." +⚡1');
-    earnE('c1');document.getElementById('b1').classList.remove('hidden');
-  }
-}
-
 // ── STEP 2: sort ──
 let selC=null,placed=0;
 function selChip(el){
@@ -610,6 +606,7 @@ function dropChip(bin){
   if(!selC)return;
   const right=selC.dataset.bin;
   if(right===bin){
+    selC.dataset.filled='1';
     selC.classList.remove('sel');selC.classList.add('placed');
     document.getElementById('bin-'+bin).appendChild(selC);placed++;
     fb('io',true,'✅ נכון!');
@@ -646,21 +643,31 @@ const qMsg={
   p1:{ok:'✅ בדיוק! הנורית לא מקבלת "חצי חשמל". היא דולקת חצי מהזמן, כל כך מהר שהעין רואה "חצי חזק".',bad:'💡 הפין יודע רק 3.3V או 0V. נסו את מצב "לאט" ותראו מה באמת קורה.'},
   g1:{ok:'✅ נכון! מדידת pH ו-EC = קלט. ההחלטה = אם לאזן. הפלט = הוספת חומר והתראה לטלפון.',bad:'💡 קלט = מה שהמכשיר מודד. מה Growee מודד במים?'},
 };
-function pickQ(qid,el,correct){
+function pickPractice(qid,el){
   if(qDone[qid])return;
   const grid=document.getElementById('q-'+qid);
+  const circuit=qid.startsWith('c1-'), target=circuit?'c1':qid;
+  const message=circuit?cMsg[qid.slice(3)]:qMsg[qid];
+  const correct=el.dataset.ok==='1';
   grid.querySelectorAll('.qopt').forEach(o=>o.classList.remove('wrong'));
-  if(correct){
-    qDone[qid]=true;el.classList.add('correct');grid.querySelectorAll('.qopt').forEach(o=>o.classList.add('locked'));
-    fb(qid,true,qMsg[qid].ok);
-  }else{el.classList.add('wrong');fb(qid,false,qMsg[qid].bad);return;}
+  el.classList.add(correct?'correct':'wrong');
+  fb(target,correct,correct?message.ok:message.bad);
+  // The first six answers must be corrected in place to unlock their stages.
+  // The optional Growee question can be revisited in the separate retry view.
+  if(!correct && grid.hasAttribute('data-retry'))return;
+  qDone[qid]=true;
+  grid.querySelectorAll('.qopt').forEach(o=>o.classList.add('locked'));
+  if(circuit && ['c1-a','c1-b','c1-c'].every(id=>qDone[id])){
+    fb('c1',true,'🎉 שלוש מתוך שלוש! "סגור – אבל לא קצר." +⚡1');
+    earnE('c1');document.getElementById('b1').classList.remove('hidden');
+  }
   if(qid==='ad1')document.getElementById('ad2-wrap').classList.add('show');
   if(qid==='ad2'&&qDone.ad1){earnE('ad');document.getElementById('b3').classList.remove('hidden');}
   if(qid==='p1')document.getElementById('b4').classList.remove('hidden');
 }
 
 // ── STEP 4: PWM ──
-let duty=50,fast=true,pwmT0=performance.now(),mDim=false,mBright=false;
+let duty=50,fast=true,pwmT0=performance.now();
 function drawWave(){
   const p=[],per=70,hi=16,lo=76,w=duty/100*per;
   let d='M0 '+lo;
@@ -678,22 +685,31 @@ function setSpeed(f){
   document.getElementById('sp-fast').className='px-4 py-2 rounded-xl text-sm font-bold border-2 '+(f?'border-indigo-600 bg-indigo-600 text-white':'border-indigo-300 bg-white');
   document.getElementById('sp-slow').className='px-4 py-2 rounded-xl text-sm font-bold border-2 '+(!f?'border-indigo-600 bg-indigo-600 text-white':'border-indigo-300 bg-white');
   document.getElementById('sp-note').textContent=f?'מהר: העין לא רואה את ההבהוב – רק עוצמה':'לאט: עכשיו רואים את האמת – הנורית רק דולקת או כבויה!';
+  rememberSwitches();
   checkMissions();
 }
 function pwmTick(){
   const led=document.getElementById('pwm-led'),glow=document.getElementById('pwm-glow');
+  if(!led || !glow)return;
   let o;
   if(fast){o=duty/100;}
   else{const ph=((performance.now()-pwmT0)%1500)/1500;o=ph<duty/100?1:0;}
   led.style.opacity=(0.08+0.92*o).toFixed(2);glow.style.opacity=(o*0.9).toFixed(2);
   requestAnimationFrame(pwmTick);
 }
+const dim=document.getElementById('m-dim'), bright=document.getElementById('m-bright');
 function checkMissions(){
-  if(!fast)return;
-  if(!mDim&&duty>=10&&duty<=30){mDim=true;document.getElementById('m-dim').classList.add('done');GC.mascotSay('נורית חלשה! דולקת רק חלק קטן מהזמן 🌙','💡');}
-  if(!mBright&&duty>=70){mBright=true;document.getElementById('m-bright').classList.add('done');GC.mascotSay('נורית חזקה! דולקת רוב הזמן ☀️','💡');}
-  if(mDim&&mBright&&!qDone.pwmDone){
-    qDone.pwmDone=true;
+  // Restoring the slider alone must not count a target reached in slow mode.
+  if(!fast || GC.restoringLesson)return;
+  if(duty>=10&&duty<=30)completeMission(dim);
+  if(duty>=70)completeMission(bright);
+}
+function completeMission(el){
+  if(el.dataset.filled)return;
+  el.dataset.filled='1';
+  el.classList.add('done');
+  GC.mascotSay(el===dim?'נורית חלשה! דולקת רק חלק קטן מהזמן 🌙':'נורית חזקה! דולקת רוב הזמן ☀️','💡');
+  if(dim.dataset.filled&&bright.dataset.filled){
     fb('pwm',true,'🎉 שתי המשימות הושלמו! אותה נורית, אותו פין – רק אחוז הזמן השתנה. +⚡1');
     earnE('pwm');document.getElementById('pwm-q-wrap').classList.add('show');
   }
@@ -716,6 +732,7 @@ function boardPin(el){
   if(!selS){fb('wire',false,'💡 קודם לחצו על רגל של החיישן (בצד ימין).');return;}
   const s=selS.dataset.s,b=el.dataset.b;
   if(wireAns[s]===b){
+    selS.dataset.filled='1';
     wired[s]=b;selS.classList.remove('sel');selS.classList.add('ok');
     const row=document.createElement('div');row.className='bg-green-50 rounded-lg px-3 py-1';row.setAttribute('dir','ltr');
     row.textContent='✅ '+s+' → '+b;document.getElementById('wire-list').appendChild(row);
@@ -750,52 +767,129 @@ function projCheck(id,box){
 }
 
 // ── STEP 7: data, map, teaser ──
-function saveMap(){
-  const v=document.getElementById('map-vcc').value,g=document.getElementById('map-gnd').value,a=document.getElementById('map-aout').value;
-  const msg=document.getElementById('map-msg');msg.classList.remove('hidden');
-  if(!v||!g||!a){msg.className='mt-3 text-sm text-orange-700';msg.textContent='💡 בחרו פין לכל אחד משלושת החוטים.';return;}
-  GC.savePassport('map55',{vcc:v,gnd:g,aout:a});
-  const ok=v==='3V3'&&g==='GND'&&a==='GPIO 6';
-  msg.className='mt-3 text-sm '+(ok?'text-green-700':'text-orange-700');
-  msg.textContent=ok?'✅ נשמר! מיפוי מדויק – מוכנים לשיעור 6.':'💾 נשמר. כדאי לבדוק שוב בשלב 5 – משהו כאן לא תואם.';
-  renderSummary();
-}
-function esc(s){return String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));}
-function renderSummary(){
+// Each submitted pin is a separate practice question. A draft in a select
+// stays independent of the submitted map until the student chooses Save.
+const mapPins=Object.keys(wireAns).map(pin=>{
+  const key=pin.toLowerCase(), grid=document.getElementById('map-'+key);
+  const group='pickPractice:map-'+key;
+  const answers=Array.from(grid.options).filter(o=>o.value).map(o=>({
+    token:o.value,label:o.textContent,correct:o.value===wireAns[pin]
+  }));
+  return {pin,key,grid,group,answers};
+});
+function bindMap({state,questions,persist}){
   const saved=GC.getPassport('map55');
+  for(const {pin,key,grid,group,answers} of mapPins){
+    if(saved && answers.some(a=>a.token===saved[key])){
+      if(!(grid.id in state.fields))grid.value=saved[key];
+      if(!(group in state.choices))state.choices[group]=saved[key];
+    }
+    questions.set(group,{
+      group,grid,answers,points:0,
+      prompt:'לאיזה פין בלוח נחבר את רגל '+pin+' של חיישן הלחות?',
+      context:'בחרו את החיבור המתאים למיפוי של הקבוצה בשיעור 6.',
+      onCorrect(item){
+        if(!item || GC.restoringLesson || !active())return 0;
+        grid.value=state.fields[grid.id]=item.token;
+        GC.savePassport('map55',{...GC.getPassport('map55'),[key]:item.token});
+        persist();
+        renderMap();
+        return 0;
+      }
+    });
+  }
+  if(saved)renderMap();
+}
+function saveMap(){
+  if(!active() || !progress || GC.restoringLesson)return;
+  if(mapPins.some(({grid})=>!grid.value)){
+    const msg=document.getElementById('map-msg');
+    msg.className='mt-3 text-sm text-orange-700';
+    msg.textContent='💡 בחרו פין לכל אחד משלושת החוטים.';
+    return;
+  }
+  const saved={}, {state,persist,paint}=progress;
+  for(const {pin,key,grid,group} of mapPins){
+    saved[key]=state.choices[group]=state.fields[grid.id]=grid.value;
+    if(grid.value===wireAns[pin])delete state.retry[group];
+    else state.retry[group]='missed';
+  }
+  GC.savePassport('map55',saved);
+  persist();paint();renderMap();
+}
+function renderMap(){
+  const saved=GC.getPassport('map55');
+  if(saved){
+    const ok=mapPins.every(({pin,key})=>saved[key]===wireAns[pin]);
+    const msg=document.getElementById('map-msg');
+    msg.className='mt-3 text-sm '+(ok?'text-green-700':'text-orange-700');
+    msg.textContent=ok?'✅ נשמר! מיפוי מדויק – מוכנים לשיעור 6.':'💾 נשמר. כדאי לבדוק שוב בשלב 5 – משהו כאן לא תואם.';
+  }
   const summary=document.getElementById('saved-map');
   summary.dir=saved?'ltr':'rtl';
   summary.textContent=saved?`VCC→${saved.vcc} · GND→${saved.gnd} · AOUT→${saved.aout}`:'עדיין לא שמרתם מיפוי.';
+}
+
+function esc(s){return String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));}
+function renderSummary(){
+  renderMap();
   const lb=JSON.parse(GC_STORE.getItem('ael55')||'{}');
-  lb[sName]=Math.max(lb[sName]||0,totalE());GC_STORE.setItem('ael55',JSON.stringify(lb));
+  lb[sName]=Math.max(lb[sName]||0,totalE());
   const rows=Object.entries(lb).sort((a,b)=>b[1]-a[1]).slice(0,10);
-  document.getElementById('board').innerHTML=rows.map((r,i)=>'<div class="flex justify-between bg-slate-50 rounded-lg px-3 py-1"><span>'+(i+1)+'. '+esc(r[0])+'</span><span class="font-black text-yellow-700">⚡ '+r[1]+'</span></div>').join('');
+  document.getElementById('board').innerHTML=rows.map((r,i)=>'<div class="flex justify-between bg-slate-50 rounded-lg px-3 py-1"><span>'+(i+1)+'. '+esc(r[0])+'</span><span class="font-black text-yellow-700">⚡ '+esc(r[1])+'</span></div>').join('');
 }
 function teaser(el,val){
-  document.querySelectorAll('#q-tz .qopt').forEach(o=>o.classList.remove('correct'));
-  el.classList.add('correct');
+  if(!active() || GC.restoringLesson)return;
   GC.savePassport('teaser55',val);
   earnE('teaser');
+  showGuess(el,val);
+}
+function showGuess(el,val){
+  document.querySelectorAll('#q-tz .qopt').forEach(o=>o.classList.remove('correct'));
+  el.classList.add('correct');
   const f=document.getElementById('fb-tz');f.classList.remove('hidden');
   f.textContent='🔒 הניחוש שלכם נשמר: '+(val==='high'?'גבוה':'נמוך')+'. בשיעור 6 תמדדו באדמה יבשה ורטובה ותגלו. +⚡1';
 }
 
+// Restore only trusted controls. Hardware switches, cards, and earned
+// electrons are separate from both the basic 5.5 lesson and the leaf total.
+GC.bindLessonProgress=function(api){
+  progress=api;
+  const {fields}=api.state;
+  swClosed=fields.swClosed===true;
+  shorted=fields.shorted===true;
+  drawCircuit();setSpeed(fields.fast!==false);
+  const e=getE();
+  for(const id of ['pins','err','pwmc']){
+    const box=document.getElementById('check-'+id);
+    if(!(box.id in fields))box.checked=!!e[id];
+    projCheck(id,box);
+  }
+  const guess=GC.getPassport('teaser55');
+  const option=Array.from(document.querySelectorAll('[data-guess]')).find(o=>o.dataset.guess===guess);
+  if(option)showGuess(option,guess);
+  bindMap(api);
+  showE();
+};
+
 // ── INIT ──
 function init(){
   buildDots();showE();drawCircuit();drawWave();requestAnimationFrame(pwmTick);
-  // משימות פרויקט שכבר נאספו (מחשב אחר / רענון) – מסומנות מחדש
-  const e=getE();
-  ['pins','err','pwmc'].forEach(k=>{if(e[k]){const b=document.querySelector('#pm-'+k+' input');b.checked=true;document.getElementById('pm-'+k).classList.add('done');}});
-  projCheck('pins',document.querySelector('#pm-pins input'));
-  const m=GC.getPassport('map55');
-  if(m){document.getElementById('map-vcc').value=m.vcc||'';document.getElementById('map-gnd').value=m.gnd||'';document.getElementById('map-aout').value=m.aout||'';}
-  if(typeof GC.bindOpenAnswers==='function')GC.bindOpenAnswers();
-  // אחרי pullMine (מחשב אחר בכיתה) – מרעננים את מונה האלקטרונים
-  if(window.GC_SYNC&&GC_SYNC.hydrated)GC_SYNC.hydrated.then(showE,function(){});
-  function ready(){
+  for(const chip of document.querySelectorAll('.chip')){
+    chip.restoreMatch=()=>{selChip(chip);dropChip(chip.dataset.bin);};
+  }
+  for(const pin of document.querySelectorAll('[data-s]')){
+    const target=Array.from(document.querySelectorAll('[data-b]')).find(b=>b.dataset.b===wireAns[pin.dataset.s]);
+    pin.restoreMatch=()=>{selPin(pin);boardPin(target);};
+  }
+  for(const mission of [dim,bright])mission.restoreMatch=()=>completeMission(mission);
+  GC.bindOpenAnswers();
+  async function ready(){
+    await GC_SYNC.hydrated;
+    if(!active() || GC.lessonInReview || new URLSearchParams(location.search).get('retry')==='1')return;
     GC.Tutorial.start('l055_electrons',[
       {target:'#ecounter',emoji:'⚡',wait:'next',text:'בשיעור הזה אוספים אלקטרונים ⚡ במקום עלים. יש 10 לאסוף!'},
-      {target:'#dots',emoji:'🔘',wait:'next',text:'אלה שלבי השיעור. אפשר לחזור אחורה, לא לדלג קדימה.'},
+      {target:'.gc-stages',emoji:'🔘',wait:'next',text:'לחצו על מספר כדי לחזור לכל שלב שכבר פתחתם.'},
     ]);
   }
   if(document.readyState==='complete')ready();else window.addEventListener('load',ready);

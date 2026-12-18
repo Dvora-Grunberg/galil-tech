@@ -118,13 +118,23 @@ GC._renderDots = function() {
 };
 
 // ── LEAVES ─────────────────────────────────────────────────────────────────
+// Match the storage cap before updating any counter or animation. The base
+// lesson goal used for retries can be lower because of original bonus points.
+GC.limitLeafAward = function(requested, current, lesson) {
+  const limit = GC.LESSON_MAX?.[lesson] ?? Infinity;
+  return current >= 0 ? Math.max(0, Math.min(requested, limit - current)) : 0;
+};
 GC.addLeaves = function(n, axis) {
+  if (GC.restoringLesson || GC_ID.staleLesson()) return 0;
   axis = axis || 'K';
+  n = GC.limitLeafAward(n, GC._lv, GC._lid);
+  GC.trackMSK(axis);
+  if (!n) return 0;
   GC._lv += n;
   if (GC._lid) GC_STORE.setItem('ls' + GC._lid, GC._lv);
   GC._syncLeafDisplay();
   GC._leafBurst(n);
-  GC.trackMSK(axis);
+  return n;
 };
 
 // Backward compat — called from inline onclick in lesson HTML
@@ -139,8 +149,10 @@ GC._syncLeafDisplay = function() {
 
 GC.getLeavesEarned = function() {
   let total = 0;
-  for (let i = 1; i <= 17; i++) total += parseInt(GC_STORE.getItem('ls' + i) || '0');
-  total += parseInt(GC_STORE.getItem('ls55') || '0'); // שיעור 5.5
+  for (let i = 1; i <= 18; i++) {
+    const score = Number(GC_STORE.getItem('ls' + (i === 18 ? 55 : i)));
+    if (Number.isSafeInteger(score) && score > 0) total += score;
+  }
   return total;
 };
 
@@ -191,7 +203,7 @@ function ansQ(el, correct, qid) {
     fb.textContent = correct ? '✅ מצוין! +5 עלים 🌿' : '❌ לא בדיוק – תשובה נכונה מסומנת בירוק';
     fb.classList.remove('hidden');
   }
-  if (correct) GC.addLeaves(GC.POINTS.quiz_correct || 5, 'K');
+  if (correct && !GC.restoringLesson) addLv(GC.POINTS.quiz_correct || 5);
   // Run lesson-registered cascade
   const casc = GC._cascades[qid];
   if (casc) casc(correct);
@@ -456,6 +468,7 @@ GC.getPassport = function(key) {
 // גם תחת answers[key] (עם timestamp, לתצוגת מורה) וגם כשדה שטוח passport1[key],
 // כדי שקוד קיים שכבר קורא p.name/p.why/וכו' ימשיך לעבוד בלי שינוי.
 GC.saveOpenAnswer = function(key, text) {
+  if (GC.restoringLesson || window.GC_LESSON_LOCKED || GC_ID.staleLesson()) return;
   try {
     const p = JSON.parse(GC_STORE.getItem('passport1') || '{}');
     if (!p.answers) p.answers = {};
@@ -474,23 +487,132 @@ GC.getOpenAnswer = function(key) {
   return p[key] || '';
 };
 
-// מאתר כל [data-answer-key] בעמוד, ממלא ערך קיים ושומר אוטומטית ב-input (debounce
-// 1.2 שניות) וב-blur — כדי שתשובות לא יאבדו גם אם התלמיד/ה לא לוחצ/ת על כפתור "שמור".
+// Persist on input, including a cleared answer and the final keystroke before logout.
 GC.bindOpenAnswers = function() {
+  const owner = GC_ID.epoch();
   document.querySelectorAll('[data-answer-key]').forEach(function(el) {
     const key = el.dataset.answerKey;
     const existing = GC.getOpenAnswer(key);
     if (existing && !el.value) el.value = existing;
-    let t = null;
-    el.addEventListener('input', function() {
-      clearTimeout(t);
-      t = setTimeout(function() { GC.saveOpenAnswer(key, el.value.trim()); }, 1200);
-    });
-    el.addEventListener('blur', function() {
-      clearTimeout(t);
-      GC.saveOpenAnswer(key, el.value.trim());
-    });
+    const save = () => {
+      if (!GC_ID.current() || owner !== GC_ID.epoch()) return;
+      const text = el.value.trim();
+      if (text !== GC.getOpenAnswer(key)) GC.saveOpenAnswer(key, text);
+    };
+    el.addEventListener('input', save);
+    el.addEventListener('change', save);
   });
+};
+
+// The home page needs these targets without running the points configuration's
+// storage cleanup. Elementary lesson totals differ from the original track.
+GC.LESSON_GOALS = {
+  elementary: { 1: 50, 2: 45, 3: 45, 4: 45, 5: 50, 55: 45, 6: 50, 7: 55, 8: 55 },
+  // Robot academy totals follow the current track, even for a higher legacy score.
+  middle: {
+    1: 50, 2: 65, 3: 65, 4: 75, 5: 136, 55: 85, 6: 100, 7: 115,
+    8: 92, 9: 65, 10: 50, 11: 55, 12: 55, 13: 65,
+    14: 75, 15: 55, 16: 55, 17: 55,
+  }
+};
+// Completion and an unresolved mistake determine access. A leaf target only
+// controls the offer of points, never whether a student can practise.
+GC.scoredQuestion = group => /^(ansQ|pickQ|pickSc|p2):/.test(group) && !/^ansQ:q-code[12]$/.test(group);
+GC.retryGroups = function(row) {
+  if (row?.done !== true) return [];
+  return Object.keys(row.retry || {}).filter(group =>
+    row.retry[group] === 'missed' && row.choices?.[group] &&
+    (GC.scoredQuestion(group) || /^(pickPractice|ladderGuess|ratioAns|countAns|placeAns|placeBet|cmpAns|symAns|detectAns|hallAns):/.test(group)));
+};
+// One-time compatibility for the home page. Up to 8b20242e, the passport
+// saved the selected option for these activities but did not flag mistakes.
+// Frozen identifiers are the choice() signatures of the old incorrect options
+// (onclick + '|' + textContent). No question text or student data is stored.
+// The lesson rechecks each selection against its current content on opening.
+// New records use the live lesson's keys and never need this table updated.
+function legacyPracticeMiss(track,n,row) {
+  if (row?.done !== true || row.practiceIndexed || !row.choices) return false;
+  const previous = {
+    'elementary:1': {
+      'countAns:cnt1': ['1ov8gmu','fntql3'],
+      'countAns:cnt2': ['1jff86v','pxjp6m'],
+      'ladderGuess:0': ['1n932zy','1r54oh0'],
+      'ladderGuess:1': ['1xb3gz5','o3678h'],
+      'ladderGuess:2': ['18sap3m','1afg0pk'],
+      'ladderGuess:3': ['1apn2c1','1pz8qkq'],
+      'ladderGuess:4': ['16fgmgz','mkithp'],
+      'ladderGuess:5': ['1tdkv0g','1ywhafp'],
+      'ladderGuess:6': ['1nt78nk','yexf5'],
+      'placeAns:pl1': ['1rqmcck','pfcjgz'],
+      'placeAns:pl2': ['1k9hrwe','7k5dy9'],
+      'placeAns:pl3': ['j3wfdm'],
+      'ratioAns:1': ['swxabk','znhbxn'],
+      'ratioAns:2': ['5j1sjz','7us7yo'],
+      'ratioAns:3': ['dfbpfo','t6ww0j'],
+      'ratioAns:4': ['79tqr1','t6ww0j'],
+      'ratioAns:5': ['1baezk5','izts0'],
+      'ratioAns:6': ['s0g402','swxabk'],
+    },
+    'middle:1': {
+      'cmpAns:0': ['9sh5zx'],
+      'cmpAns:1': ['1058hil'],
+      'cmpAns:2': ['5ri8j7'],
+      'cmpAns:3': ['682r03'],
+      'cmpAns:4': ['jb0khl'],
+      'cmpAns:5': ['o5wb21'],
+      'placeBet:b1': ['12ahu3s','1js2rjj'],
+      'placeBet:b2': ['cothr0','svqwyk'],
+    },
+    'middle:3': {
+      'symAns:0': ['1fqe7kz','1sscgcl','xluhbn'],
+      'symAns:1': ['17xddb4','r0m0pa'],
+      'symAns:2': ['11vr1j3','1jwlfr9'],
+    },
+    'middle:9': {
+      'detectAns:0': ['1h4ihbl','1ng271r','t7y529'],
+      'detectAns:1': ['1v2fk5u','lymzwm','qnyane'],
+      'detectAns:2': ['1ntxivf','1ujxgcx','w9nbj3'],
+    },
+    'middle:12': {
+      'hallAns:0': ['11mm5io'],
+      'hallAns:1': ['1xoo7fo'],
+      'hallAns:2': ['12vjcu6'],
+      'hallAns:3': ['16unxva'],
+    },
+  }[track + ':' + n];
+  return previous && Object.keys(previous).some(group =>
+    !row.retry?.[group] && previous[group].includes(row.choices[group]));
+}
+GC.retryLabel = function(track, n, row = GC.getLessonRecord(track,n)) {
+  const missed = GC.retryGroups(row);
+  if (!missed.length) return legacyPracticeMiss(track,n,row) ? 'לתקן תשובות' : '';
+  if (n === 5.5) return 'לתקן תשובות';
+  const score = Number(GC_STORE.getItem('ls' + n) || 0);
+  const paid = GC.getPassport('p2aw_' + n);
+  const earns = score >= 0 && score < GC.LESSON_GOALS[track]?.[n] && missed.some(group => {
+    if (!group.startsWith('p2:')) return GC.scoredQuestion(group);
+    const step = group.split(':')[1], total = row.retrySize?.[step];
+    // On a partly attempted board, the learner must still finish other tasks
+    // in the lesson. Fixing the missed items alone will not earn a reward.
+    return !paid?.['s' + step] && (!total ||
+      Object.keys(row.choices).filter(k => k.startsWith('p2:' + step + ':')).length === total);
+  });
+  return earns ? 'לשפר' : 'לתקן תשובות';
+};
+
+// Keys follow the actual lesson URL. Some elementary accounts still carry a
+// legacy "middle" track on the server. Class-wide access is not completion.
+GC.getLessonRecord = function(track, n) {
+  const history = GC.getPassport('lessonProgress');
+  return history && history[track + ':' + n];
+};
+GC.wasLessonDone = function(track, n, passport = GC.getPassport()) {
+  const row = passport?.lessonProgress?.[track + ':' + n];
+  if (row?.done === true) return true;
+  if (n === 5.5 || passport?.lessonProgress?.[(track === 'elementary' ? 'middle' : 'elementary') + ':' + n]) return false;
+  if (passport?.done?.[n] || GC_STORE.getItem('lesson' + n + '_completed') === '1') return true;
+  const r = GC_ID.getResume(n, passport);
+  return !!(r?.steps && r.step >= r.steps && Number(GC_STORE.getItem('ls' + n)) > 0);
 };
 
 // Append to array in passport (for measurement history)
@@ -544,6 +666,7 @@ GC._showComboToast = function(combo, mult) {
 // Override ansQ to apply combo logic
 const _ansQBase = ansQ;
 ansQ = function(el, correct, qid) {
+  if (GC.restoringLesson) return _ansQBase(el, correct, qid);
   // Update combo counter BEFORE base call (which calls addLeaves)
   if (correct) {
     GC._combo++;
@@ -664,6 +787,7 @@ GC._showAchievementToast = function(def) {
 };
 
 GC._checkAchievements = function() {
+  if (GC.restoringLesson) return;
   const earned = GC.getLeavesEarned();
   const lvlIdx = GC.LEVELS.map(l=>l[0]).filter(t=>earned>=t).length - 1;
   const levelKeys = ['','','level_2','level_3','level_4','level_5'];
@@ -684,25 +808,26 @@ GC.getStreak = function() {
   return streak;
 };
 
-GC._lastStreakBonus = -1;
+// Existing scores on page load are the baseline, not a new three-lesson milestone.
+GC._lastStreakBonus = Math.floor(GC.getStreak() / 3);
 GC._checkStreak = function() {
   const streak = GC.getStreak();
   // Bonus every 3 consecutive lessons
   const bonus = Math.floor(streak / 3);
-  if (bonus > 0 && bonus !== GC._lastStreakBonus) {
+  if (!GC.restoringLesson && bonus > GC._lastStreakBonus) {
     GC._lastStreakBonus = bonus;
     if (streak % 3 === 0) {
-      // Just hit a new multiple of 3
+      const cur = parseInt(GC_STORE.getItem('ls' + GC._lid) || '0');
+      const gained = GC.limitLeafAward(10,cur,GC._lid);
+      if (!gained || !GC._lid) return;
       GC._showAchievementToast({
         title: `🔁 ${streak} שיעורים ברצף!`,
-        desc: '+10 עלים בונוס'
+        desc: gained === 1 ? 'עלה בונוס אחד' : '+' + gained + ' עלים בונוס'
       });
       // Add bonus directly (not via addLeaves to avoid recursion)
-      if (GC._lid) {
-        const cur = parseInt(GC_STORE.getItem('ls' + GC._lid) || '0');
-        GC_STORE.setItem('ls' + GC._lid, cur + 10);
-        GC._syncLeafDisplay();
-      }
+      GC._lv = cur + gained;
+      GC_STORE.setItem('ls' + GC._lid, GC._lv);
+      GC._syncLeafDisplay();
       GC.playSound('achievement');
     }
   }
@@ -828,12 +953,14 @@ GC.completeSideQuest = function(id) {
 // ── HOOK: pulse PlantTwin & play sound on every addLeaves call ─────────────
 const _addLeavesBase = GC.addLeaves.bind(GC);
 GC.addLeaves = function(n, axis) {
-  _addLeavesBase(n, axis);
+  const gained = _addLeavesBase(n, axis);
+  if (!gained) return 0;
   GC.playSound('leaf');
   GC._pulsePlantTwin();
   GC._checkAchievements();
   GC._lastInteraction = Date.now();
   if (window.GC_SYNC) GC_SYNC.scheduleSync();
+  return gained;
 };
 
 // ── AUTO-INIT P2 on DOMContentLoaded ──────────────────────────────────────
@@ -924,7 +1051,7 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
     if (!(window.GC_ID && GC_ID.getIdentity && GC_ID.getIdentity())) return;
     const earned = parseInt(GC_STORE.getItem('ls' + lessonNum) || '0', 10);
     const isElTrack = /\/elementary(-bilingual)?\//.test(location.pathname);
-    const tgt = window.GC && GC.LESSON_TARGET && GC.LESSON_TARGET[isElTrack ? 'elementary' : 'middle'];
+    const tgt = GC.LESSON_GOALS[isElTrack ? 'elementary' : 'middle'];
     const max = (tgt && tgt[lessonNum]) || (window.GC && GC.LESSON_MAX && GC.LESSON_MAX[lessonNum]);
     const mastered = !max || earned >= max; // בלי GC.LESSON_MAX טעון - לא חוסמים, רק לא בודקים
     const b = document.createElement('div');
@@ -958,7 +1085,7 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
     return el ? parseInt(el.id.slice(5), 10) || 0 : 0;
   }
   function check() {
-    if (window.GC_LESSON_LOCKED || side) return; // 5.5 handles completion in phase2-lesson.js
+    if (window.GC_LESSON_LOCKED || GC.lessonInReview || GC.restoringLesson || side) return; // 5.5 handles completion in phase2-lesson.js
     const el = lastStepPanel();
     if (el && el.classList.contains('active')) {
       const already = GC_STORE.getItem('lesson' + lessonNum + '_completed') === '1';
@@ -980,7 +1107,7 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
   // נקרא כאן בטעינת הסקריפט, לפני שהלומדה מתחילה לזוז, כדי לשחזר את השלב פעם אחת.
   const resumeAtLoad = GC_ID.getResume(lessonNum, readPassport());
   GC._rememberStep = function (p) {
-    if (window.GC_LESSON_LOCKED) return;
+    if (window.GC_LESSON_LOCKED || GC.lessonInReview || GC.restoringLesson) return;
     const step = activeStep();
     const last = lastStepPanel();
     if (!step || !last) return;
@@ -1001,6 +1128,7 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
   }
   // שיעור שהושלם נפתח מההתחלה (לשיפור); שיעור באמצע - חוזרים לשלב שבו עצרו
   function restoreResume(tries) {
+    if (GC.managesProgress) return;
     const r = resumeAtLoad;
     if (!r || r.lesson !== lessonNum || !(r.step > 1)) return;
     if (GC_STORE.getItem('lesson' + lessonNum + '_completed') === '1') return;

@@ -8,6 +8,10 @@ const root=fs.realpathSync(path.join(__dirname,'..'));
 const db=fixture();
 db.seed({track:'elementary'});
 db.seed({track:'elementary',code:'4321',student_name:'אור תרגול',class_id:'ד2'});
+if (process.env.TEST_LESSONS === '1') {
+  db.seed({track:'elementary',code:'6611',student_name:'ניצן תרגול',unlocked_through:17});
+  db.seed({track:'middle',school_id:'חטיבה לדוגמה',class_id:'ז1',code:'6622',student_name:'שחר תרגול',unlocked_through:17});
+}
 const config="window.SHEETS_CONFIG={enabled:true,accountsV2:true,url:location.origin+'/__demo',token:'fixture'};";
 const roster=`window.GC_ROSTER={
     schools:[

@@ -14,6 +14,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
     .step-panel{display:none;animation:fadeUp .4s ease;} .step-panel.active{display:block;}
@@ -100,15 +101,15 @@
     <div class="space-y-4 mb-5">
       <div class="canvas-cell p-4">
         <label class="block font-black text-amber-800 mb-2 text-sm">🎯 בעיה (Problem)</label>
-        <textarea id="canvas-problem" rows="2" maxlength="120" class="w-full text-sm border-0 bg-transparent outline-none resize-none" placeholder="הבעיה שאנחנו פותרים: ..." oninput="autoSaveCanvas()"></textarea>
+        <textarea id="canvas-problem" rows="2" maxlength="120" class="w-full text-sm border-0 bg-transparent outline-none resize-none" placeholder="הבעיה שאנחנו פותרים: ..."></textarea>
       </div>
       <div class="canvas-cell p-4">
         <label class="block font-black text-amber-800 mb-2 text-sm">💡 פתרון (Solution)</label>
-        <textarea id="canvas-solution" rows="2" maxlength="120" class="w-full text-sm border-0 bg-transparent outline-none resize-none" placeholder="הפתרון שלנו: ..." oninput="autoSaveCanvas()"></textarea>
+        <textarea id="canvas-solution" rows="2" maxlength="120" class="w-full text-sm border-0 bg-transparent outline-none resize-none" placeholder="הפתרון שלנו: ..."></textarea>
       </div>
       <div class="canvas-cell p-4">
         <label class="block font-black text-amber-800 mb-2 text-sm">👤 לקוחות יעד (Customer Segment)</label>
-        <textarea id="canvas-customers" rows="2" maxlength="100" class="w-full text-sm border-0 bg-transparent outline-none resize-none" placeholder="מי ישתמש במוצר שלנו: ..." oninput="autoSaveCanvas()"></textarea>
+        <textarea id="canvas-customers" rows="2" maxlength="100" class="w-full text-sm border-0 bg-transparent outline-none resize-none" placeholder="מי ישתמש במוצר שלנו: ..."></textarea>
       </div>
     </div>
     <button onclick="saveCanvas()" class="w-full bg-red-700 hover:bg-red-600 text-white py-4 rounded-xl font-black">📋 שמור Canvas (+20 עלים)</button>
@@ -248,25 +249,20 @@ ansQ = function(el, correct, qid) {
     if (bonus > 0) { addLv(bonus); GC._showComboToast(GC._combo, mult); }
   }
 };
-// P3.1: Auto-save canvas fields as user types (no leaves, no flag change)
-let _autoSaveTimer = null;
-function autoSaveCanvas() {
-  clearTimeout(_autoSaveTimer);
-  _autoSaveTimer = setTimeout(() => {
-    const prob = document.getElementById('canvas-problem').value.trim();
-    const sol  = document.getElementById('canvas-solution').value.trim();
-    const cust = document.getElementById('canvas-customers').value.trim();
-    if (!prob && !sol) return;
-    const p = JSON.parse(GC_STORE.getItem('passport1')||'{}');
-    p.lesson14Canvas = { problem:prob, solution:sol, customers:cust };
-    GC_STORE.setItem('passport1', JSON.stringify(p));
-  }, 800); // 800ms debounce
-}
+// lesson-progress keeps the three drafts. Only an explicit save submits
+// the canvas, so reloading half a sentence cannot complete this activity.
 function saveCanvas(){
-  if(canvasSaved)return;const prob=document.getElementById('canvas-problem').value.trim(),sol=document.getElementById('canvas-solution').value.trim(),cust=document.getElementById('canvas-customers').value.trim();
-  if(!prob||!sol){mascotSay('מלאו לפחות בעיה ופתרון!','📋');return;}canvasSaved=true;
-  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson14Canvas={problem:prob,solution:sol,customers:cust};GC_STORE.setItem('passport1',JSON.stringify(p));
-  document.getElementById('canvas-saved').classList.remove('hidden');addLv(20);document.getElementById('q-canvas-wrap').classList.add('show');mascotSay('Canvas נשמר! בסיס לאבטיפוס','📋');
+  const problem=document.getElementById('canvas-problem').value.trim();
+  const solution=document.getElementById('canvas-solution').value.trim();
+  const customers=document.getElementById('canvas-customers').value.trim();
+  if(!problem||!solution){mascotSay('מלאו לפחות בעיה ופתרון!','📋');return;}
+  const old=GC.getPassport('lesson14Canvas');
+  GC.savePassport('lesson14Canvas',{...old,problem,solution,customers});
+  if (!canvasSaved && !(old?.problem && old?.solution)) addLv(20);
+  canvasSaved=true;
+  document.getElementById('canvas-saved').classList.remove('hidden');
+  document.getElementById('q-canvas-wrap').classList.add('show');
+  mascotSay('Canvas נשמר! בסיס לאבטיפוס','📋');
 }
 function saveParts(){
   const t=document.getElementById('parts-list').value.trim();if(!t)return;partsSaved=true;
@@ -286,15 +282,20 @@ function saveEntry14(){
 const mascotLines={1:'PoC = הוכחה שהרעיון עובד, לפני בנייה מלאה',2:'Lean Canvas = כל הפרויקט בדף אחד',3:'רשימת חלקים — כדי שלא יחסר באמצע',4:'בונים! לוג בנייה = תיעוד כל שלב',5:'דרכון + תכנון ליום ב׳',6:'יום א׳ הסתיים! מחר — בדיקה ותיקון ⭐'};
 function updateMascot(s){mascotSay(mascotLines[s]||'','🌱');}
 function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=document.getElementById('mascot-bubble');if(emoji)m.textContent=emoji;b.textContent=msg;b.classList.remove('hidden');m.classList.add('mascot-bounce');clearTimeout(mascotSay._t);mascotSay._t=setTimeout(()=>{b.classList.add('hidden');m.classList.remove('mascot-bounce');},5000);}
+function restoreLessonSubmission(p){
+  if(p.lesson14Canvas){document.getElementById('canvas-problem').value=p.lesson14Canvas.problem||'';document.getElementById('canvas-solution').value=p.lesson14Canvas.solution||'';document.getElementById('canvas-customers').value=p.lesson14Canvas.customers||'';
+    if(p.lesson14Canvas.problem && p.lesson14Canvas.solution) {
+      canvasSaved=true;
+      document.getElementById('q-canvas-wrap').classList.add('show');
+    }
+  }
+  if(p.lesson14Parts){document.getElementById('parts-list').value=p.lesson14Parts;partsSaved=true;document.getElementById('build-prep-wrap').classList.add('show');document.getElementById('btn3').classList.remove('hidden');}
+  if(p.lesson14BuildDone){buildLeaves=true;buildCount=4;document.getElementById('build-done').classList.remove('hidden');document.getElementById('btn4').classList.remove('hidden');}
+  if(p.lesson14){document.getElementById('p14-progress').value=p.lesson14.progress||'';document.getElementById('p14-missing').value=p.lesson14.missing||'';entry14Saved=true;document.getElementById('btn5').classList.remove('hidden');}
+}
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
-    if(p.lesson14Canvas){document.getElementById('canvas-problem').value=p.lesson14Canvas.problem||'';document.getElementById('canvas-solution').value=p.lesson14Canvas.solution||'';document.getElementById('canvas-customers').value=p.lesson14Canvas.customers||'';canvasSaved=true;document.getElementById('q-canvas-wrap').classList.add('show');}
-    if(p.lesson14Parts){document.getElementById('parts-list').value=p.lesson14Parts;partsSaved=true;document.getElementById('build-prep-wrap').classList.add('show');document.getElementById('btn3').classList.remove('hidden');}
-    if(p.lesson14BuildDone){buildLeaves=true;buildCount=4;document.getElementById('build-done').classList.remove('hidden');document.getElementById('btn4').classList.remove('hidden');}
-    if(p.lesson14){document.getElementById('p14-progress').value=p.lesson14.progress||'';document.getElementById('p14-missing').value=p.lesson14.missing||'';entry14Saved=true;document.getElementById('btn5').classList.remove('hidden');}
-  }catch(e){}
   mascotSay(mascotLines[1],'🌱');
 }
 init();

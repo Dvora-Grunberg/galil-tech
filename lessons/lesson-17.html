@@ -14,6 +14,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
     .step-panel{display:none;animation:fadeUp .4s ease;} .step-panel.active{display:block;}
@@ -361,15 +362,16 @@ function showTotals(){
 const mascotLines={1:'שיעור אחרון! חשוב לשמוע מה השתנה',2:'לאן ממשיכים? כל דרך מכאן פתוחה',3:'הדרכון נסגר — שמור לעד',4:'שאלון + מכתב = מתנה לדור הבא',5:'טקס! הבאדג׳ האחרון הכי חשוב',6:'המסע הסתיים 🌾'};
 function updateMascot(s){mascotSay(mascotLines[s]||'','🌱');}
 function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=document.getElementById('mascot-bubble');if(emoji)m.textContent=emoji;b.textContent=msg;b.classList.remove('hidden');m.classList.add('mascot-bounce');clearTimeout(mascotSay._t);mascotSay._t=setTimeout(()=>{b.classList.add('hidden');m.classList.remove('mascot-bounce');},5000);}
+function restoreLessonSubmission(p){
+  if(p.lesson17Mapping){document.getElementById('fav-lesson').value=p.lesson17Mapping.fav||'';document.getElementById('future-path').value=p.lesson17Mapping.future||'';if(typeof p.lesson17Mapping.path==='string' && p.lesson17Mapping.path){chosenPath=p.lesson17Mapping.path;document.querySelectorAll('#path-btns button').forEach(b=>{if(b.textContent.includes(p.lesson17Mapping.path.substring(0,5)))b.classList.add('chosen');});}mappingSaved=true;document.getElementById('btn2').classList.remove('hidden');}
+  if(p.closed){passportClosed=true;document.getElementById('btn3').classList.remove('hidden');}
+  if(p.survey){surveySaved=true;document.getElementById('survey-sent').classList.remove('hidden');}
+  if(p.letterNext){letterSaved=true;document.getElementById('letter-next').value=p.letterNext;document.getElementById('letter-saved').classList.remove('hidden');}checkStep4();
+  if(p.lesson17){document.getElementById('p17-final').value=p.lesson17.final||'';entry17Saved=true;document.getElementById('btn5').classList.remove('hidden');}
+}
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
-    if(p.lesson17Mapping){document.getElementById('fav-lesson').value=p.lesson17Mapping.fav||'';document.getElementById('future-path').value=p.lesson17Mapping.future||'';if(p.lesson17Mapping.path){chosenPath=p.lesson17Mapping.path;document.querySelectorAll('#path-btns button').forEach(b=>{if(b.textContent.includes(p.lesson17Mapping.path.substring(0,5)))b.classList.add('chosen');});}mappingSaved=true;document.getElementById('btn2').classList.remove('hidden');}
-    if(p.closed){passportClosed=true;document.getElementById('btn3').classList.remove('hidden');}
-    if(p.survey){surveySaved=true;document.getElementById('survey-sent').classList.remove('hidden');}if(p.letterNext){letterSaved=true;document.getElementById('letter-next').value=p.letterNext;document.getElementById('letter-saved').classList.remove('hidden');}checkStep4();
-    if(p.lesson17){document.getElementById('p17-final').value=p.lesson17.final||'';entry17Saved=true;document.getElementById('btn5').classList.remove('hidden');}
-  }catch(e){}
   mascotSay(mascotLines[1],'🌱');
 }
 init();

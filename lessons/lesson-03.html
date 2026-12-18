@@ -15,6 +15,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/lesson-passport.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
@@ -637,7 +638,7 @@ function buildSymptoms() {
     div.className = 'bg-gray-50 rounded-2xl p-4';
     div.innerHTML = `<p class="font-bold text-gray-800 mb-3 text-sm">🌿 סימפטום: "${item.symptom}" — מה חסר?</p>
       <div class="grid grid-cols-2 gap-2">
-        ${item.options.map(opt => `<button class="symptom-opt p-3 text-sm" onclick="symAns(${i},this,'${opt}')">${opt}</button>`).join('')}
+        ${item.options.map(opt => `<button class="symptom-opt p-3 text-sm" data-ok="${opt === item.cause ? 1 : 0}" onclick="symAns(${i},this,'${opt}')">${opt}</button>`).join('')}
       </div>
       <div id="sym-fb-${i}" class="hidden mt-2 rounded-xl p-3 text-sm"></div>`;
     zone.appendChild(div);
@@ -730,6 +731,15 @@ function mascotSay(msg, emoji) {
 }
 
 // ── INIT ──
+function restoreLessonSubmission(p) {
+  if (!p.passportAwards?.['middle:3:profile']) return;
+  plantEntrySaved = true;
+  const saved = document.getElementById('plant-entry-saved');
+  saved.textContent = '✅ פרטי השתיל נשמרו בדרכון';
+  saved.classList.remove('hidden');
+  checkStep5Done();
+}
+
 function init() {
   const dotsEl = document.getElementById('dots');
   for (let i = 1; i <= STEPS; i++) {

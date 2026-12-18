@@ -8,6 +8,12 @@
   const P2 = window.P2 = {};
   let C = null;          // config
   let AW = {};           // פריטים שכבר הוענקו עליהם עלים
+  const owner = GC_ID.epoch();
+  const student = !!GC_ID.getIdentity();
+  const active = () => GC_ID.current() && owner === GC_ID.epoch() &&
+    student === !!GC_ID.getIdentity() && !GC_ID.staleLesson() && !window.GC_LESSON_LOCKED;
+  const restore = [];
+  let progress, building = false;
 
   // ── עזרים ────────────────────────────────────────────────────────────────
   const $ = (s, r) => (r || document).querySelector(s);
@@ -17,13 +23,82 @@
   const sound = (t) => { try { GC.playSound(t); } catch (x) {} };
 
   function getRobot() { const r = GC.getPassport('robot'); return (r && typeof r === 'object') ? r : {}; }
-  function saveRobot(r) { GC.savePassport('robot', r); if (window.GC_SYNC) GC_SYNC.scheduleSync(); }
+  function saveRobot(r) { if (active()) GC.savePassport('robot', r); }
+
+  // The shared lesson record owns the stage navigation, saved choices and retry queue.
+  // Repaint from trusted controls, without replaying clicks, awards or form submissions.
+  P2.bindProgress = function (api) {
+    progress = api;
+    AW = Object.assign({}, GC.getPassport('p2aw_' + C.lesson), AW);
+    api.state.retrySize = {};
+    for (const repaint of restore) repaint(api);
+  };
+
+  const plain = html => el('div', '', html).textContent;
+  // Match/order boards shuffle when first built. Keep that permutation so the
+  // retry dialog can move answers away from their actual first positions.
+  function deck(n, pool, cards) {
+    const key = 'deck' + n;
+    let order = shuffle(cards.map((_, i) => i));
+    pool.append(...order.map(i => cards[i]));
+    restore.push(({state}) => {
+      const saved = state.matches[key];
+      if (Array.isArray(saved) && saved.length === cards.length && order.every(i => saved.includes(i))) {
+        order = saved;
+        pool.replaceChildren(...order.map(i => cards[i]));
+      } else state.matches[key] = order;
+    });
+    return () => order;
+  }
+  function choice(n, i, grid, prompt, options, correct, show, order) {
+    const step = C.steps[n - 1];
+    const group = 'p2:' + n + ':' + i;
+    const answers = options.map((label, k) => ({ correct: k === correct, label }));
+    let solved = false;
+    function display(k, replay) {
+      if (solved) return 0;
+      solved = k === correct;
+      const before = GC._lv;
+      if (show(k, solved, replay) === false) solved = false;
+      return Math.max(0, GC._lv - before);
+    }
+    restore.push(({state, questions, signature}) => {
+      // An older answer must never be mapped onto a different question at
+      // the same index. Sequence cards also depend on the preceding cards.
+      const basis = JSON.stringify([step.type, prompt, options[correct], step.type === 'order' ? options : null]);
+      for (const a of answers) a.token = signature(basis + '|' + a.label);
+      // The home page can offer improvement only if the retry can finish
+      // a whole, unpaid stage. Unattempted cards still need the lesson.
+      if (step.leaves && !AW['s' + n]) state.retrySize[n] = (state.retrySize[n] || 0) + 1;
+      questions.set(group, {
+        group, grid, prompt, context: plain(step.intro || step.title),
+        answers: order ? order().map(k => answers[k]) : answers,
+        // Only the last correct answer in the stage can earn the stage's leaves.
+        points: 0, onCorrect: item => display(correct, !item)
+      });
+      const saved = answers.findIndex(a => a.token === state.choices[group]);
+      if (saved >= 0) display(state.retry[group] === 'corrected' ? correct : saved, true);
+      else delete state.choices[group];
+    });
+    return k => {
+      if (!active() || solved || !answers[k]) return;
+      if (progress) {
+        const { state, persist, paint } = progress;
+        state.choices[group] = answers[k].token;
+        if (answers[k].correct) delete state.retry[group];
+        else state.retry[group] = 'missed';
+        if (!persist()) return;
+        paint();
+      }
+      display(k, false);
+    };
+  }
 
   // עלים פעם אחת לכל מפתח
   // חסם לפי היעד של המסלול: כשהלומדה משתנה (גרסה 2.0, 01.12.2026) מפתחות השלבים משתנים,
   // ותלמיד/ה שכבר סיים/ה את הגרסה הקודמת לא יקבל/תקבל עלים פעמיים. עלים לא יורדים – רק לא עוברים את היעד.
   P2.award = function (key, n) {
-    if (!n || AW[key]) return false;
+    if (!n || AW[key] || building || GC.restoringLesson || !active()) return false;
     AW[key] = 1;
     GC.savePassport('p2aw_' + C.lesson, AW);
     const tgt = GC.LESSON_TARGET && GC.LESSON_TARGET[C.track === 'elementary' ? 'elementary' : 'middle'];
@@ -107,7 +182,7 @@
     <div class="flex flex-wrap gap-2 mb-3 text-xs">
       <span class="bg-lime-400 text-lime-900 font-bold px-3 py-1 rounded-full">פאזה 2 · 🤖 אקדמיית הרובוטים ${C.part}/4</span>
       <span class="bg-white/20 px-3 py-1 rounded-full">שיעור ${C.label}</span>
-      ${robot.name ? `<span class="bg-white/20 px-3 py-1 rounded-full">הרובוט שלנו: <b>${esc(robot.name)}</b></span>` : ''}
+      <span id="p2-name" class="bg-white/20 px-3 py-1 rounded-full" ${robot.name ? '' : 'hidden'}>הרובוט שלנו: <b>${esc(robot.name)}</b></span>
     </div>
     <h1 class="text-3xl md:text-4xl font-black mb-2">${C.emoji} ${C.title}</h1>
     <p class="text-emerald-100">הרובוט מקבל היום: <b>${C.organ}</b></p>
@@ -143,6 +218,7 @@
     const complete = () => {
       if (done.classList.contains('show')) return;
       done.classList.add('show');
+      if (building || GC.restoringLesson) return;
       sound('correct');
       if (s.leaves) P2.award('s' + n, s.leaves);
       if (s.mascotDone) say(s.mascotDone, '🎉');
@@ -172,93 +248,119 @@
   };
 
   // התאמת זוגות: לוחצים על פריט מימין ואז על בן הזוג משמאל
-  TYPES.match = function (body, s, complete) {
+  TYPES.match = function (body, s, complete, n) {
     const wrap = el('div', 'grid grid-cols-2 gap-4');
     const L = el('div'), Rr = el('div');
     wrap.append(L, Rr); body.appendChild(wrap);
     let sel = null, left = s.pairs.length;
-    s.pairs.forEach((p, k) => {
+    const right = s.pairs.map(p => el('div', 'p2-chip block' + (s.ltrRight ? ' ltr' : ''), p[1]));
+    const labels = right.map(b => b.textContent), order = deck(n, Rr, right);
+    const pick = s.pairs.map((p, k) => {
       const a = el('div', 'p2-chip block' + (s.ltrLeft ? ' ltr' : ''), p[0]); a.dataset.k = k;
       a.onclick = () => { if (a.classList.contains('ok')) return; L.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); a.classList.add('sel'); sel = a; };
       L.appendChild(a);
+      return choice(n, k, wrap, 'מה מתאים ל־' + a.textContent + '?', labels, k, (j, ok, replay) => {
+        const b = right[j];
+        if (!ok) {
+          if (!replay) { b.classList.add('bad'); sound('wrong'); setTimeout(() => b.classList.remove('bad'), 400); }
+          return;
+        }
+        a.classList.remove('sel'); a.classList.add('ok'); b.classList.add('ok');
+        if (sel === a) sel = null;
+        if (!replay) sound('correct');
+        if (--left === 0) complete();
+      }, order);
     });
-    shuffle(s.pairs.map((p, k) => [p[1], k])).forEach(([txt, k]) => {
-      const b = el('div', 'p2-chip block' + (s.ltrRight ? ' ltr' : ''), txt);
+    right.forEach((b, k) => {
       b.onclick = () => {
         if (b.classList.contains('ok')) return;
         if (!sel) { say(s.hint || 'קודם בחרו פריט מהעמודה הימנית 👉', '🤔'); return; }
-        if (String(k) === sel.dataset.k) {
-          sel.classList.remove('sel'); sel.classList.add('ok'); b.classList.add('ok'); sel = null; sound('correct');
-          if (--left === 0) complete();
-        } else { b.classList.add('bad'); sound('wrong'); setTimeout(() => b.classList.remove('bad'), 400); }
+        pick[sel.dataset.k](k);
       };
-      Rr.appendChild(b);
     });
   };
 
   // מיון לעמודות: לוחצים על פריט ואז על העמודה
-  TYPES.sort = function (body, s, complete) {
+  TYPES.sort = function (body, s, complete, n) {
     const pool = el('div', 'mb-4 text-center');
     const cols = el('div', 'grid gap-3 grid-cols-' + s.columns.length);
     body.append(pool, cols);
     let sel = null, left = s.items.length;
-    const zones = s.columns.map((c, ci) => {
+    const pick = [], zones = s.columns.map((c, ci) => {
       const z = el('div', 'p2-zone', `<h4>${c}</h4>`);
       z.onclick = () => {
         if (!sel) { say('קודם בחרו כרטיס 👆', '🤔'); return; }
-        if (Number(sel.dataset.c) === ci) {
-          sel.classList.remove('sel'); sel.classList.add('ok'); z.appendChild(sel); sel = null; sound('correct');
-          if (--left === 0) complete();
-        } else {
-          const w = sel; w.classList.add('bad'); sound('wrong'); setTimeout(() => w.classList.remove('bad'), 400);
-          const why = s.items[Number(w.dataset.i)][2]; if (why) say(why, '💡');
-        }
+        pick[sel.dataset.i](ci);
       };
       cols.appendChild(z); return z;
     });
     shuffle(s.items.map((it, ii) => [it, ii])).forEach(([it, ii]) => {
       const c = el('div', 'p2-chip' + (s.ltr ? ' ltr' : ''), s.ltr ? esc(it[0]) : it[0]); c.dataset.c = it[1]; c.dataset.i = ii;
+      pick[ii] = choice(n, ii, cols, 'לאיזו קבוצה שייך הכרטיס ״' + c.textContent + '״?', s.columns.map(plain), it[1], (ci, ok, replay) => {
+        if (!ok) {
+          if (replay) return;
+          c.classList.add('bad'); sound('wrong'); setTimeout(() => c.classList.remove('bad'), 400);
+          if (it[2]) say(it[2], '💡');
+          return;
+        }
+        c.classList.remove('sel'); c.classList.add('ok'); zones[ci].appendChild(c);
+        if (sel === c) sel = null;
+        if (!replay) sound('correct');
+        if (--left === 0) complete();
+      });
       c.onclick = (e) => { e.stopPropagation(); if (c.classList.contains('ok')) return; pool.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); c.classList.add('sel'); sel = c; };
       pool.appendChild(c);
     });
-    void zones;
   };
 
   // סידור לפי הסדר: לוחצים על הפריטים לפי הסדר הנכון
-  TYPES.order = function (body, s, complete) {
+  TYPES.order = function (body, s, complete, n) {
     const slots = el('div', 'mb-4'), pool = el('div', 'text-center');
     body.append(slots, pool);
     let next = 0;
     const show = (x) => (s.ltr ? esc(x) : x); // קוד: "<" כטקסט, לא כ-HTML
     const slotEls = s.items.map((_, k) => { const d = el('div', 'p2-slot' + (s.ltr ? ' p2-ltr' : ''), `<span class="text-gray-400">${k + 1}.</span>`); slots.appendChild(d); return d; });
-    shuffle(s.items.map((t, k) => [t, k])).forEach(([t, k]) => {
-      const c = el('div', 'p2-chip' + (s.ltr ? ' ltr' : ''), show(t));
-      c.onclick = () => {
-        if (c.classList.contains('ok')) return;
-        if (k === next) {
-          slotEls[k].innerHTML = show(t); slotEls[k].classList.add('ok'); c.remove(); next++; sound('correct');
-          if (next === s.items.length) complete();
-        } else { c.classList.add('bad'); sound('wrong'); setTimeout(() => c.classList.remove('bad'), 400); if (s.hints && s.hints[next]) say(s.hints[next], '💡'); }
-      };
-      pool.appendChild(c);
-    });
+    const cards = s.items.map(t => el('div', 'p2-chip' + (s.ltr ? ' ltr' : ''), show(t)));
+    const order = deck(n, pool, cards);
+    // Drop the printed sequence numbers when retrying a missing slot.
+    const labels = cards.map(c => c.textContent.replace(/^\d+\.\s*/, ''));
+    const pick = cards.map((card, i) => choice(n, i, slots, 'איזה כרטיס מתאים למקום ' + (i + 1) + '?', labels, i, (k, ok, replay) => {
+      if (i !== next) return false;
+      if (!ok) {
+        if (replay) return;
+        const c = cards[k]; c.classList.add('bad'); sound('wrong'); setTimeout(() => c.classList.remove('bad'), 400);
+        if (s.hints && s.hints[i]) say(s.hints[i], '💡');
+        return;
+      }
+      slotEls[i].innerHTML = show(s.items[i]); slotEls[i].classList.add('ok');
+      card.remove(); next++;
+      if (!replay) sound('correct');
+      if (next === s.items.length) complete();
+    }, order));
+    cards.forEach((c, k) => { c.onclick = () => pick[next]?.(k); });
   };
 
   // שאלות: אפשר לנסות שוב; השלב מושלם כשכל השאלות נענו נכון
-  TYPES.quiz = function (body, s, complete) {
+  TYPES.quiz = function (body, s, complete, n) {
     let left = s.questions.length;
-    s.questions.forEach((q) => {
+    s.questions.forEach((q, qi) => {
       const box = el('div', 'mb-5');
       box.innerHTML = `<p class="font-bold text-gray-800 mb-2">${q.q}</p>`;
       const why = el('div', 'p2-why', q.why ? '💡 ' + q.why : '');
-      let solved = false;
+      const buttons = [];
+      const pick = choice(n, qi, box, plain(q.q), q.opts.map(plain), q.a, (k, ok, replay) => {
+        for (const b of buttons) b.classList.remove('bad');
+        buttons[k].classList.add(ok ? 'ok' : 'bad');
+        if (!replay) sound(ok ? 'correct' : 'wrong');
+        if (ok) {
+          why.classList.add('show');
+          if (--left === 0) complete();
+        } else if (!replay && q.wrong) say(q.wrong, '🤔');
+      });
       q.opts.forEach((o, k) => {
         const b = el('button', 'p2-opt' + (q.ltr ? ' p2-ltr' : ''), o); b.type = 'button';
-        b.onclick = () => {
-          if (solved) return;
-          if (k === q.a) { b.classList.add('ok'); solved = true; why.classList.add('show'); sound('correct'); if (--left === 0) complete(); }
-          else { b.classList.add('bad'); sound('wrong'); if (q.wrong) say(q.wrong, '🤔'); }
-        };
+        buttons.push(b);
+        b.onclick = () => pick(k);
         box.appendChild(b);
       });
       box.appendChild(why);
@@ -267,7 +369,7 @@
   };
 
   // חיווט: לכל רגל ברכיב בוחרים לאן היא מתחברת בלוח
-  TYPES.wires = function (body, s, complete) {
+  TYPES.wires = function (body, s, complete, n) {
     const tbl = el('div', 'space-y-3');
     body.appendChild(tbl);
     const state = s.pins.map(() => false);
@@ -277,9 +379,17 @@
       const sel = el('select', 'p2-in', '<option value="">בחרו…</option>' + s.board.map((b) => `<option>${b}</option>`).join(''));
       sel.style.width = 'auto';
       const fb = el('span', 'text-sm font-bold');
+      const pick = choice(n, k, row, 'לאן מחברים את ' + plain(p.part) + '?', s.board, s.board.indexOf(p.answer), (i, ok, replay) => {
+        sel.value = s.board[i];
+        if (!replay) sound(ok ? 'correct' : 'wrong');
+        if (ok) {
+          state[k] = true; row.classList.add('ok'); fb.textContent = '✅'; sel.disabled = true;
+          if (state.every(Boolean)) complete();
+        } else fb.textContent = '❌ ' + (p.wrong?.[sel.value] || 'לא לשם. נסו שוב.');
+      });
       sel.onchange = () => {
-        if (sel.value === p.answer) { state[k] = true; row.classList.add('ok'); fb.textContent = '✅'; sel.disabled = true; sound('correct'); if (state.every(Boolean)) complete(); }
-        else if (sel.value) { fb.textContent = '❌ ' + (p.wrong && p.wrong[sel.value] ? p.wrong[sel.value] : 'לא לשם. נסו שוב.'); sound('wrong'); }
+        if (sel.selectedIndex > 0) pick(sel.selectedIndex - 1);
+        else fb.textContent = '';
       };
       row.append(sel, fb); tbl.appendChild(row);
     });
@@ -294,12 +404,21 @@
       const lab = el('label', 'p2-check');
       lab.innerHTML = `<input type="checkbox"><span class="flex-1"><b>${it.text}</b>${it.sub ? `<br><span class="text-sm text-gray-500">${it.sub}</span>` : ''}</span>${it.leaves ? `<span class="text-sm font-bold text-lime-700">🌿 ${it.leaves}</span>` : ''}`;
       const cb = lab.querySelector('input');
-      const mark = () => { lab.classList.add('ok'); cb.checked = true; cb.disabled = true; };
-      if (AW[key]) { mark(); left--; }
-      cb.onchange = () => { if (!cb.checked) return; mark(); P2.award(key, it.leaves || 0); sound('correct'); if (--left === 0) complete(); };
+      const mark = () => {
+        if (cb.disabled) return;
+        lab.classList.add('ok'); cb.checked = true; cb.disabled = true;
+        if (--left === 0) complete();
+      };
+      if (AW[key]) mark();
+      restore.push(({state}) => { if (AW[key] || state.matches[key] === true) mark(); });
+      cb.onchange = () => {
+        if (!cb.checked || cb.disabled || !active()) return;
+        if (it.leaves) P2.award(key, it.leaves);
+        else if (progress) { progress.state.matches[key] = true; progress.persist(); }
+        mark(); sound('correct');
+      };
       body.appendChild(lab);
     });
-    if (left === 0) setTimeout(complete, 0);
   };
 
   // תעודת הרובוט + ניחוש + משפט סגירה
@@ -333,11 +452,13 @@
     body.appendChild(fields);
 
     let guessed = !!robot[lk].guess;
+    const guesses = [];
     if (s.guess) {
       const g = el('div', 'bg-violet-50 border-2 border-violet-200 rounded-2xl p-4 mb-4');
       g.innerHTML = `<p class="font-black text-violet-900 mb-2">🔮 ${s.guess.q}</p><p class="text-xs text-violet-700 mb-2">ניחוש – אין תשובה נכונה עדיין. נגלה בשיעור הבא!</p>`;
       s.guess.opts.forEach((o) => {
         const b = el('button', 'p2-opt' + (robot[lk].guess === o ? ' ok' : ''), o); b.type = 'button';
+        guesses.push(b);
         b.onclick = () => { g.querySelectorAll('.p2-opt').forEach((x) => x.classList.remove('ok')); b.classList.add('ok'); const r = getRobot(); r[lk] = r[lk] || {}; r[lk].guess = o; saveRobot(r); guessed = true; check(); };
         g.appendChild(b);
       });
@@ -357,6 +478,23 @@
       const filled = inputs.every((x) => String(x.value || '').trim().length > 0);
       if (filled && (!s.guess || guessed) && a1.value.trim().length >= 3 && a2.value.trim().length >= 3) complete();
     }
+    // Only the robot card owns these fields. A second copy in lessonProgress
+    // could overwrite a newer shared name or task from a different lesson.
+    restore.push(() => {
+      const r = getRobot(), card = r[lk] || {};
+      const badge = $('#p2-name');
+      badge.hidden = !r.name;
+      $('b', badge).textContent = r.name || '';
+      inputs.forEach((input, i) => {
+        const f = s.fields[i];
+        input.value = (f.shared ? r : card)[f.key] || '';
+      });
+      a1.value = card.learned || '';
+      a2.value = card.project || '';
+      guessed = !!s.guess?.opts.includes(card.guess);
+      guesses.forEach((b, i) => b.classList.toggle('ok', s.guess.opts[i] === card.guess));
+      check();
+    });
     check();
   };
 
@@ -375,7 +513,7 @@
   };
 
   // ── מעבדות (סימולציות) ───────────────────────────────────────────────────
-  TYPES.lab = function (body, s, complete) {
+  TYPES.lab = function (body, s, complete, n) {
     const L = LABS[s.lab];
     if (!L) { body.textContent = 'lab missing: ' + s.lab; return; }
     const goalsBox = el('div', 'mb-3');
@@ -385,11 +523,35 @@
     const stage = el('div'); body.appendChild(stage);
     const hit = (id, msg) => {
       const b = goals[id]; if (!b || b.classList.contains('ok')) return;
-      b.classList.add('ok'); b.textContent = '✅ ' + b.textContent.slice(2); sound('correct');
-      if (msg) say(msg, '💡');
+      b.classList.add('ok'); b.textContent = '✅ ' + b.textContent.slice(2);
+      if (!building && !GC.restoringLesson) {
+        sound('correct');
+        if (msg) say(msg, '💡');
+      }
       if (Object.values(goals).every((x) => x.classList.contains('ok'))) complete();
     };
-    L(stage, s, hit);
+    const switches = L(stage, s, hit), slider = $('input[type=range]', stage);
+    const key = 'lab' + n;
+    // A slider only describes the current position. Also keep every target
+    // reached earlier, e.g. both extremes of the moisture experiment.
+    function remember() {
+      if (!progress || !active() || GC.restoringLesson) return;
+      progress.state.fields[key] = {
+        goals: Object.keys(goals).filter(id => goals[id].classList.contains('ok')),
+        slider: slider?.value, switches: switches?.read()
+      };
+      progress.persist();
+    }
+    if (slider) slider.addEventListener('input', remember);
+    if (switches) stage.addEventListener('click', e => { if (e.target.closest('button')) remember(); });
+    restore.push(({state}) => {
+      const data = state.fields[key];
+      if (!data || !Array.isArray(data.goals)) return;
+      for (const id of Object.keys(goals)) if (data.goals.includes(id)) hit(id);
+      if (slider && typeof data.slider === 'string') slider.value = data.slider;
+      if (switches && Array.isArray(data.switches)) switches.restore(data.switches);
+      if (slider) slider.oninput({target: slider});
+    });
   };
 
   const LABS = {};
@@ -438,6 +600,8 @@
     let closed = true, big = false, flipped = false;
     const led = $('#led', st), w2 = $('#w2', st), msg = $('#bmsg', st), res = $('#res', st), ledm = $('#ledm', st);
     const draw = () => {
+      $('#b-wire', st).textContent = closed ? '🔌 נתקו חוט' : '🔌 חברו את החוט';
+      if (!simple) $('#b-res', st).textContent = big ? '🟧 החזירו לנגד קטן' : '🟫 החליפו לנגד גדול';
       w2.setAttribute('stroke-dasharray', closed ? '' : '120 30 400');
       res.setAttribute('width', big ? 50 : 50); res.setAttribute('fill', big ? '#7c2d12' : '#d97706');
       ledm.textContent = flipped ? '−' : '+';
@@ -449,12 +613,16 @@
       else if (big) { msg.textContent = '🌙 נגד גדול = צינור צר – עובר פחות, הנורית חלשה.'; hit('dim'); }
       else { msg.textContent = '💡 סגור – החשמל עושה סיבוב שלם. דולק!'; hit('lit'); }
     };
-    $('#b-wire', st).onclick = (e) => { closed = !closed; e.target.textContent = closed ? '🔌 נתקו חוט' : '🔌 חברו את החוט'; draw(); };
+    $('#b-wire', st).onclick = () => { closed = !closed; draw(); };
     if (!simple) {
-      $('#b-res', st).onclick = (e) => { big = !big; e.target.textContent = big ? '🟧 החזירו לנגד קטן' : '🟫 החליפו לנגד גדול'; draw(); };
+      $('#b-res', st).onclick = () => { big = !big; draw(); };
       $('#b-flip', st).onclick = () => { flipped = !flipped; draw(); };
     }
     draw();
+    return {
+      read: () => [closed, big, flipped],
+      restore: v => { closed = v[0] !== false; big = !simple && v[1] === true; flipped = !simple && v[2] === true; draw(); }
+    };
   };
 
   // מעגל עם מתג + "קיצור דרך" (קצר)
@@ -472,13 +640,16 @@
     let on = false, sc = false;
     const sv = $('#sv', st), m = $('#smsg', st);
     const draw = () => {
+      $('#b-sw', st).textContent = on ? (water ? '🚰 סגרו את הברז' : '🔘 פתחו את המתג') : (water ? '🚰 פתחו את הברז' : '🔘 סגרו את המתג');
+      $('#b-sc', st).textContent = sc ? '✂️ הסירו אותו' : (water ? '↪️ הוסיפו צינור עוקף' : '↪️ הוסיפו קיצור דרך');
       if (on && sc) { sv.textContent = '🔥'; sv.style.background = '#fee2e2'; m.textContent = water ? '💥 צינור עוקף! כל המים בורחים בדרך הקצרה ולא מגיעים לנורית. זה קצר – אסור!' : '🔥 קצר! החשמל בורח בדרך הקצרה, מתחמם – והנורית כבויה. אסור!'; hit('short', 'זה קצר: סגור – אבל לא קצר!'); }
       else if (on) { sv.textContent = '💡'; sv.style.background = '#fef9c3'; m.textContent = water ? '💧 המים מסתובבים בצינור – הנורית דולקת. מעגל סגור!' : '✅ מעגל סגור – הנורית דולקת!'; hit('closed'); }
       else { sv.textContent = '⚫'; sv.style.background = '#f1f5f9'; m.textContent = water ? '⭕ הברז סגור – שום דבר לא זורם.' : '⭕ מעגל פתוח – כבוי.'; hit('open'); }
     };
-    $('#b-sw', st).onclick = (e) => { on = !on; e.target.textContent = on ? (water ? '🚰 סגרו את הברז' : '🔘 פתחו את המתג') : (water ? '🚰 פתחו את הברז' : '🔘 סגרו את המתג'); draw(); };
-    $('#b-sc', st).onclick = (e) => { sc = !sc; e.target.textContent = sc ? '✂️ הסירו אותו' : (water ? '↪️ הוסיפו צינור עוקף' : '↪️ הוסיפו קיצור דרך'); draw(); };
+    $('#b-sw', st).onclick = () => { on = !on; draw(); };
+    $('#b-sc', st).onclick = () => { sc = !sc; draw(); };
     draw();
+    return {read: () => [on, sc], restore: v => { on = v[0] === true; sc = v[1] === true; draw(); }};
   };
 
   // לחות → מספר. middle: 0–65535 · elementary: 0–100. תמיד גבוה = יבש
@@ -543,7 +714,8 @@
     $('#ds', st).oninput = (e) => { duty = Number(e.target.value); draw(); };
     $('#slow', st).onclick = () => { fast = false; draw(); };
     $('#fast', st).onclick = () => { fast = true; draw(); };
-    draw(); tick();
+    draw(); setTimeout(tick, 0);
+    return {read: () => [fast], restore: v => { fast = v[0] !== false; }};
   };
 
   // סימולטור הרובוט: לחות → נורית + צעקה (2 או 3 מצבים)
@@ -579,7 +751,7 @@
   function tutorial() {
     try {
       GC.Tutorial.start('p2_academy', [
-        { target: '#dots', emoji: '🤖', wait: 'next', text: 'ברוכים הבאים לאקדמיית הרובוטים! אלה שלבי השיעור. אפשר לחזור אחורה בכל שלב.' },
+        { target: $('.gc-stages') ? '.gc-stages' : '#dots', emoji: '🤖', wait: 'next', text: 'ברוכים הבאים לאקדמיית הרובוטים! אלה שלבי השיעור. אפשר לחזור אחורה בכל שלב.' },
         { target: '#lc', emoji: '🌿', wait: 'next', text: 'כל שלב שמסיימים = עלים. מקבלים אותם פעם אחת לכל משימה.' },
         { target: '#step-1 .p2-card', emoji: '👆', wait: 'next', text: 'במשחקים: לוחצים על כרטיס – ואז על המקום שלו. בלי גרירה.' },
       ]);
@@ -595,13 +767,15 @@
     shell();
     const main = $('#p2-main');
     const total = C.steps.length;
+    building = true;
     C.steps.forEach((s, i) => main.appendChild(buildStep(s, i, total)));
+    building = false;
     GC.initLesson({ steps: total, lessonId: String(C.lesson) });
     GC._syncLeafDisplay();
     // 5.5 לא נתפס במעקב ההשלמה של core.js (השם lesson-05-5) – מסמנים כאן
     if (C.lesson === 55) {
       const mark = () => {
-        if (!document.getElementById('step-' + total).classList.contains('active')) return;
+        if (!active() || !document.getElementById('step-' + total)?.classList.contains('active')) return;
         GC_STORE.setItem('lesson55_completed', '1');
         try { const p = JSON.parse(GC_STORE.getItem('passport1') || '{}') || {}; if (!(p.done && p.done['55'])) { p.done = Object.assign({}, p.done, { 55: 1 }); GC_STORE.setItem('passport1', JSON.stringify(p)); if (window.GC_SYNC) GC_SYNC.scheduleSync(); } } catch (x) {}
       };
@@ -610,10 +784,14 @@
     // אחרי משיכה מהגיליון: מאחדים את רשימת הפריטים שכבר זיכו בעלים (ממחשב אחר) – בלי זה
     // אפשר היה לקבל שוב עלים על אותו שלב במחשב חדש.
     if (window.GC_SYNC && GC_SYNC.hydrated) GC_SYNC.hydrated.then(() => {
+      if (!active()) return;
       const remote = GC.getPassport('p2aw_' + C.lesson);
       if (remote && typeof remote === 'object') AW = Object.assign({}, remote, AW);
       GC._lv = parseInt(GC_STORE.getItem('ls' + C.lesson) || '0', 10); GC._syncLeafDisplay();
     }, () => {});
-    if (document.readyState === 'complete') tutorial(); else window.addEventListener('load', tutorial);
+    const showTutorial = () => Promise.resolve(window.GC_SYNC?.hydrated).then(() => {
+      if (active() && main.isConnected) tutorial();
+    });
+    if (document.readyState === 'complete') showTutorial(); else window.addEventListener('load', showTutorial);
   };
 })();

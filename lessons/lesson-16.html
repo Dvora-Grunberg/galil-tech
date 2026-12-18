@@ -14,6 +14,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
     .step-panel{display:none;animation:fadeUp .4s ease;} .step-panel.active{display:block;}
@@ -266,14 +267,14 @@ function saveEntry16(){
 const mascotLines={1:'4 טכניקות מסירה — פשוט, ברור, משכנע',2:'מבנה פיץ׳ = מפה ל-3 דקות',3:'כותבים את הפיץ׳ שלכם',4:'קהל בוחר! תרגלו + שמעו משוב',5:'דרכון + אל תשכחו את השתיל',6:'שיעור 16 הסתיים! מחכה התערוכה ⭐'};
 function updateMascot(s){mascotSay(mascotLines[s]||'','🌱');}
 function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=document.getElementById('mascot-bubble');if(emoji)m.textContent=emoji;b.textContent=msg;b.classList.remove('hidden');m.classList.add('mascot-bounce');clearTimeout(mascotSay._t);mascotSay._t=setTimeout(()=>{b.classList.add('hidden');m.classList.remove('mascot-bounce');},5000);}
+function restoreLessonSubmission(p){
+  if(p.lesson16Pitch){document.getElementById('pitch-problem').value=p.lesson16Pitch.problem||'';document.getElementById('pitch-solution').value=p.lesson16Pitch.solution||'';document.getElementById('pitch-demo').value=p.lesson16Pitch.demo||'';document.getElementById('pitch-close').value=p.lesson16Pitch.close||'';draftSaved=true;document.getElementById('btn3').classList.remove('hidden');}
+  if(p.lesson16Feedback){document.getElementById('audience-feedback').value=p.lesson16Feedback;feedbackSaved=true;document.getElementById('btn4').classList.remove('hidden');}
+  if(p.lesson16){document.getElementById('p16-obs').value=p.lesson16.obs||'';entry16Saved=true;document.getElementById('btn5').classList.remove('hidden');}
+}
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
-    if(p.lesson16Pitch){document.getElementById('pitch-problem').value=p.lesson16Pitch.problem||'';document.getElementById('pitch-solution').value=p.lesson16Pitch.solution||'';document.getElementById('pitch-demo').value=p.lesson16Pitch.demo||'';document.getElementById('pitch-close').value=p.lesson16Pitch.close||'';draftSaved=true;document.getElementById('btn3').classList.remove('hidden');}
-    if(p.lesson16Feedback){document.getElementById('audience-feedback').value=p.lesson16Feedback;feedbackSaved=true;document.getElementById('btn4').classList.remove('hidden');}
-    if(p.lesson16){document.getElementById('p16-obs').value=p.lesson16.obs||'';entry16Saved=true;document.getElementById('btn5').classList.remove('hidden');}
-  }catch(e){}
   mascotSay(mascotLines[1],'🌱');
 }
 init();

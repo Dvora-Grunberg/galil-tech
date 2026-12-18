@@ -45,8 +45,10 @@ GC.getSessionQuestions = function(lessonId, count) {
   if (!bank || !bank.length) return [];
   const seedKey = 'gc_qseed_' + lessonId;
   let seed = parseInt(GC_STORE.getItem(seedKey) || '0');
-  // Advance seed each session
-  seed = (seed + 1) % bank.length;
+  // Keep the same question pair while reviewing an existing answer set.
+  const saved = GC.getLessonRecord && GC.getLessonRecord('middle', lessonId);
+  seed = Number.isInteger(saved && saved.bonusSeed) && saved.bonusSeed >= 0
+    ? saved.bonusSeed % bank.length : (seed + 1) % bank.length;
   GC_STORE.setItem(seedKey, seed);
   const result = [];
   for (let i = 0; i < count && i < bank.length; i++) {
@@ -83,7 +85,8 @@ GC.injectBonusQuestions = function(lessonId, containerId) {
     wrapper.appendChild(block);
   });
 
-  container.appendChild(wrapper);
+  // On a second device the saved pair can arrive after the initial render.
+  container.replaceChildren(wrapper);
 };
 
 // ── Side Quest definitions ────────────────────────────────────────────────

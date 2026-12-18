@@ -136,6 +136,13 @@
     // Previous observations stay independent of the single current lesson form.
     if (ref.source==='measurements' && [4,5].includes(lesson) &&
         !p.measurements.slice(hit.index+1).some(m=>Number(m?.lesson)===lesson)) {
+      if (lesson===5) {
+        for (const [id,field] of Object.entries({dh:'height',dn:'leaves',dc:'color',do:'obs'}))
+          updateDraft(p,5,id,normalized[field]);
+      } else {
+        const draft=p.lessonProgress?.['elementary:4'];
+        if (draft?.choices) delete draft.choices.pickStatus;
+      }
       const keys=lesson===4 ? {height:'height',leaves:'leaves',observe:'obs',status:'color'} :
         {height:'height',leaves:'leaves',ph:'ph',ec:'ec',observe:'obs'};
       for(const [suffix,field] of Object.entries(keys)){

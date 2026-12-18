@@ -14,6 +14,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
     .step-panel{display:none;animation:fadeUp .4s ease;} .step-panel.active{display:block;}
@@ -342,6 +343,7 @@ function saveGraph(){
   checkStep5Done();
 }
 function renderChart(data){
+  data=data.map(d=>({height:Number(d?.height)})).filter(d=>Number.isFinite(d.height)&&d.height>=0);
   const c=document.getElementById('growth-chart');c.innerHTML='';const max=Math.max(...data.map(d=>d.height),10);
   data.forEach((d,i)=>{const bar=document.createElement('div');bar.className='flex flex-col items-center gap-1';bar.innerHTML=`<span class="text-xs font-bold text-green-700">${d.height}</span><div class="graph-bar bg-green-500 w-8" style="height:${Math.round((d.height/max)*96)}px"></div><span class="text-xs text-gray-400">${10+i}</span>`;c.appendChild(bar);});
 }
@@ -355,14 +357,14 @@ function checkStep5Done(){if(graphSaved&&entry10Saved)document.getElementById('b
 const mascotLines={1:'רובוטים חקלאיים — לא Science Fiction, כבר היום!',2:'Tevel Tech — רובוט שלא עייף, לא טועה, 24/7',3:'דיון-קרב: כן vs לא — שני הצדדים נכונים!',4:'השרטוטים שלכם מתחברים!',5:'גרף ראשון! בשיעור 11 ננתח',6:'שיעור 10 הסתיים! ביג דאטה מחכה ⭐'};
 function updateMascot(s){mascotSay(mascotLines[s]||'','🌱');}
 function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=document.getElementById('mascot-bubble');if(emoji)m.textContent=emoji;b.textContent=msg;b.classList.remove('hidden');m.classList.add('mascot-bounce');clearTimeout(mascotSay._t);mascotSay._t=setTimeout(()=>{b.classList.add('hidden');m.classList.remove('mascot-bounce');},5000);}
+function restoreLessonSubmission(p){
+  if(Array.isArray(p.growthData)){renderChart(p.growthData);if(p.growthData.some(d=>d?.lesson===10)){graphSaved=true;document.getElementById('graph-saved').classList.remove('hidden');}}
+  if(p.lesson10){document.getElementById('p10-obs').value=p.lesson10.obs||'';entry10Saved=true;document.getElementById('p10-saved').classList.remove('hidden');}
+  checkStep5Done();
+}
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
-    if(p.growthData){renderChart(p.growthData);if(p.growthData.some(d=>d.lesson===10)){graphSaved=true;document.getElementById('graph-saved').classList.remove('hidden');}}
-    if(p.lesson10){document.getElementById('p10-obs').value=p.lesson10.obs||'';entry10Saved=true;document.getElementById('p10-saved').classList.remove('hidden');}
-    checkStep5Done();
-  }catch(e){}
   mascotSay(mascotLines[1],'🌱');
 }
 init();

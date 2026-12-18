@@ -15,6 +15,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../../data/sheets-config.js"></script>
   <script src="../../assets/sheets-sync.js"></script>
+  <script src="../../assets/lesson-progress.js"></script>
   <style>
     /* ── סגנונות ייחודיים לשיעור 1 יסודי ── */
     .guess-btn { border:2px solid #d1fae5; cursor:pointer; transition:all .2s; border-radius:16px; background:white; }
@@ -113,7 +114,7 @@
       <p class="text-sm text-gray-700 mb-4">דמיינו שסופרים מספר אחד בכל שנייה: אחת, שתיים, שלוש... בלי לעצור. לא לישון, לא לאכול.</p>
 
       <p class="font-bold mb-2">כמה זמן ייקח להגיע למיליון?</p>
-      <div class="grid grid-cols-3 gap-3 mb-2" id="cnt1">
+      <div class="grid grid-cols-3 gap-3 mb-2" id="cnt1" data-retry-context="סופרים מספר אחד בכל שנייה, בלי הפסקה.">
         <button class="pick-btn p-3 text-sm font-bold" data-ok="0" onclick="countAns('cnt1',this)">שעה</button>
         <button class="pick-btn p-3 text-sm font-bold" data-ok="1" onclick="countAns('cnt1',this)">בערך 11 ימים</button>
         <button class="pick-btn p-3 text-sm font-bold" data-ok="0" onclick="countAns('cnt1',this)">100 שנה</button>
@@ -122,7 +123,7 @@
 
       <div id="cnt2-wrap" class="reveal">
         <p class="font-bold mb-2">ולהגיע למיליארד?</p>
-        <div class="grid grid-cols-3 gap-3 mb-2" id="cnt2">
+        <div class="grid grid-cols-3 gap-3 mb-2" id="cnt2" data-retry-prompt="כמה זמן ייקח לספור עד מיליארד?" data-retry-context="סופרים מספר אחד בכל שנייה, בלי הפסקה.">
           <button class="pick-btn p-3 text-sm font-bold" data-ok="0" onclick="countAns('cnt2',this)">בערך חודש</button>
           <button class="pick-btn p-3 text-sm font-bold" data-ok="0" onclick="countAns('cnt2',this)">בערך שנה</button>
           <button class="pick-btn p-3 text-sm font-bold" data-ok="1" onclick="countAns('cnt2',this)">בערך 31 שנה</button>
@@ -149,7 +150,7 @@
 
     <div class="bg-gray-50 rounded-2xl p-4 mb-2">
       <p class="font-black text-center text-gray-800 mb-2">כמה אנשים חיים בעולם?</p>
-      <svg viewBox="0 -22 430 282" class="w-full max-w-xl mx-auto block" dir="ltr" role="img" aria-label="גרף: מספר האנשים בעולם עולה משנת 1950 (בערך 2.5 מיליארד) עד היום (בערך 8 מיליארד), והתחזית ל-2050 היא בערך 10 מיליארד">
+      <svg data-retry-figure viewBox="0 -22 430 282" class="w-full max-w-xl mx-auto block" dir="ltr" role="img" aria-label="גרף: מספר האנשים בעולם עולה משנת 1950 (בערך 2.5 מיליארד) עד היום (בערך 8 מיליארד), והתחזית ל-2050 היא בערך 10 מיליארד">
         <!-- קווי רשת -->
         <g stroke="#e5e7eb" stroke-width="1">
           <line x1="60" y1="210" x2="400" y2="210"/>
@@ -359,7 +360,7 @@
 
       <div class="bg-white border-2 border-gray-100 rounded-2xl p-5 mb-4">
         <p class="font-bold text-lg mb-3">❓ איפה בדרך הזו Vertical Field מקצרים?</p>
-        <div class="grid gap-3" id="short1">
+        <div class="grid gap-3" id="short1" data-retry-context="הדרך מהשדה לסופר כוללת אריזה והסעה, הפצה ומכירה בסופר.">
           <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,true,'short1')" data-correct="true">📦🛒 מגדלים ליד המדף, קרוב לסופר</div>
           <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'short1')">🚚 שולחים את הירקות רחוק יותר</div>
           <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'short1')">⚓ מוסיפים עוד תחנה: נמל</div>
@@ -473,7 +474,7 @@
 
       <div id="pl2-wrap" class="reveal">
         <p class="font-bold mb-2 mt-3">2. מה חייבים שיהיה קרוב?</p>
-        <div class="grid grid-cols-3 gap-2 mb-1" id="pl2">
+        <div class="grid grid-cols-3 gap-2 mb-1" id="pl2" data-retry-context="בחרתם מקום למערכת גידול עם מאגר מים ומשאבה בבית הספר.">
           <button class="pick-btn p-2 text-sm font-bold" data-ok="0" onclick="placeAns('pl2',this)">⚽ מגרש כדורגל</button>
           <button class="pick-btn p-2 text-sm font-bold" data-ok="1" onclick="placeAns('pl2',this)">🔌💧 חשמל ומים</button>
           <button class="pick-btn p-2 text-sm font-bold" data-ok="0" onclick="placeAns('pl2',this)">☕ חדר מורים</button>
@@ -483,7 +484,7 @@
 
       <div id="pl3-wrap" class="reveal">
         <p class="font-bold mb-2 mt-3">3. מה עלול לקלקל את הצמחים שם?</p>
-        <div class="grid grid-cols-3 gap-2 mb-1" id="pl3">
+        <div class="grid grid-cols-3 gap-2 mb-1" id="pl3" data-retry-context="חשבו על המקום למערכת הגידול בבית הספר. בחרו אחת מהאפשרויות המתאימות.">
           <button class="pick-btn p-2 text-sm font-bold" data-ok="1" onclick="placeAns('pl3',this)">👟 דריכות</button>
           <button class="pick-btn p-2 text-sm font-bold" data-ok="1" onclick="placeAns('pl3',this)">🌑 חושך כל היום</button>
           <button class="pick-btn p-2 text-sm font-bold" data-ok="0" onclick="placeAns('pl3',this)">👀 שהמורה צופה</button>
@@ -582,9 +583,10 @@ function renderStairs() {
 
 function renderLadderQuestion() {
   const l = LADDER[ladderIdx];
+  document.getElementById('ladder-q').dataset.rung = String(ladderIdx);
   document.getElementById('ladder-q').textContent = `${l.emoji} כמה אנשים גרים ב${l.place === 'העולם' ? 'כל העולם' : l.place}? נחשו!`;
   document.getElementById('ladder-opts').innerHTML = l.opts.map((o, i) =>
-    `<button class="guess-btn p-3 md:p-4 text-base md:text-xl font-black" onclick="ladderGuess(${i},this)">${o}</button>`).join('');
+    `<button class="guess-btn p-3 md:p-4 text-base md:text-xl font-black" data-ok="${i === l.correct ? 1 : 0}" onclick="ladderGuess(${i},this)">${o}</button>`).join('');
   document.getElementById('ladder-fb').classList.add('hidden');
   document.getElementById('ratio-box').classList.add('hidden');
   document.getElementById('ratio-fb').classList.add('hidden');
@@ -607,8 +609,10 @@ function ladderGuess(i, el) {
     const prev = LADDER[ladderIdx - 1];
     document.getElementById('ratio-q').textContent =
       `פי כמה בערך מהמדרגה הקודמת? (מ${prev.place} אל ${l.place === 'העולם' ? 'כל העולם' : l.place})`;
+    document.getElementById('ratio-opts').dataset.retryContext =
+      prev.place + ' - ' + prev.short + ' תושבים. ' + l.place + ' - ' + l.short + ' תושבים.';
     document.getElementById('ratio-opts').innerHTML = l.ratio.opts.map((o, k) =>
-      `<button class="pick-btn p-3 text-base md:text-lg font-black" onclick="ratioAns(${k},this)">${o}</button>`).join('');
+      `<button class="pick-btn p-3 text-base md:text-lg font-black" data-ok="${k === l.ratio.correct ? 1 : 0}" onclick="ratioAns(${k},this)">${o}</button>`).join('');
     document.getElementById('ratio-box').classList.remove('hidden');
   } else {
     afterStair();

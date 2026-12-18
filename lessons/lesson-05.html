@@ -15,6 +15,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <script src="../assets/lesson-passport.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
@@ -692,7 +693,7 @@
 // ═══ STATE ═══
 let cur=1; const TOTAL=7;
 let lv=parseInt(GC_STORE.getItem('ls5')||'0');
-let ans={}; let aqOk=0; let subOk=0; let mcCnt=0;
+let ans={}; let aqOk=0; let subOk=0;
 let phWon=false,ecWon=false;
 
 // ═══ LEAVES ═══
@@ -746,7 +747,8 @@ function ansQ(el,ok,id){
   el.parentElement.querySelectorAll('.quiz-opt').forEach(o=>{o.style.pointerEvents='none';o.classList.add('done');});
   el.classList.add(ok?'correct':'wrong');
   if(!ok)el.parentElement.querySelectorAll('.quiz-opt').forEach(o=>{if(o.onclick?.toString().includes('true'))o.classList.add('correct');});
-  const fb=document.getElementById('fb-'+id);const d=FB[id];
+  const fb=document.getElementById('fb-'+id);
+  const d=FB[id] || (id.startsWith('bq_5_') && {ok:'נכון! +5 עלים 🌿',fail:'התשובה הנכונה מסומנת בירוק.',lv:5});
   if(!fb||!d)return;
   fb.classList.remove('hidden');
   fb.className=(ok?'mt-3 rounded-xl p-4 text-sm bg-green-50 border border-green-300':'mt-3 rounded-xl p-4 text-sm bg-orange-50 border border-orange-300');
@@ -786,6 +788,7 @@ function initDrag(bank,zones,onOk,onDone){
     el.addEventListener('touchend',e=>{if(!tc2)return;tc2.remove();tc2=null;const t=e.changedTouches[0];const tgt=document.elementFromPoint(t.clientX,t.clientY);const z=tgt?.closest('.drop-zone');if(z&&drag)dropOnZone(z,drag.dataset.val,onOk,onDone);drag=null;});
   });
   zones.querySelectorAll('.drop-zone').forEach(z=>{
+    z.restoreMatch = () => dropOnZone(z,z.dataset.answer,onOk,onDone);
     z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag-over');});
     z.addEventListener('dragleave',()=>z.classList.remove('drag-over'));
     z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('drag-over');if(!drag)return;dropOnZone(z,e.dataTransfer.getData('text/plain'),onOk,onDone);});
@@ -823,6 +826,22 @@ initDrag(
   (ok)=>{if(!ok){const m=document.getElementById('sub-msg');m.classList.remove('hidden');m.textContent='לא מדויק – נסה שוב!';setTimeout(()=>m.classList.add('hidden'),1500);}}
 );
 
+// The last slider position can differ from the first successful reading.
+// Keep that achievement independent of the editable control and of its draft.
+function awardOnce(activity, amount) {
+  if (GC.restoringLesson) return;
+  if (GC.lessonPassport.commit(activity, () => false)) addLv(amount);
+}
+function revealSlider(activity, followUp, restoring) {
+  document.getElementById(activity+'-win').classList.remove('hidden');
+  const reveal = () => document.getElementById(followUp).classList.add('show');
+  if (restoring) reveal();
+  else {
+    awardOnce(activity, 15);
+    setTimeout(reveal, 600);
+  }
+}
+
 // ═══ pH SLIDER ═══
 // isInit=true = רק סנכרון תצוגה בטעינת הדף (updatePH(70,true) למטה) - לא בדיקת "ניצחון",
 // כדי שלא יוענקו עלים אוטומטית בכל טעינה/רענון אם ערך ברירת המחדל נופל בטווח המנצח.
@@ -832,7 +851,7 @@ function updatePH(v,isInit){
   const p=document.getElementById('ph-plant'),t=document.getElementById('ph-txt');
   const n=parseFloat(ph);
   if(n>=5.5&&n<=6.5){p.textContent='🌱😄';t.textContent='מושלם! הצמח ספוג מינרלים';p.style.transform='scale(1.2)';
-    if(!isInit&&!phWon){phWon=true;addLv(15);document.getElementById('ph-win').classList.remove('hidden');setTimeout(()=>document.getElementById('ph-q').classList.add('show'),600);}}
+    if(!isInit&&!phWon){phWon=true;revealSlider('ph', 'ph-q', GC.restoringLesson);}}
   else if((n>=4&&n<5.5)||(n>6.5&&n<=8)){p.textContent='😐';t.textContent='לא אידיאלי – ספיגה חלקית';p.style.transform='scale(1)';}
   else{p.textContent='😵';t.textContent='סכנה! הצמח לא יכול לספוג';p.style.transform='scale(0.9)';}
 }
@@ -846,13 +865,23 @@ function updateEC(v,isInit){
   const n=parseFloat(ec);
   if(n<1.2){p.textContent='😢🌱';s.textContent='הצמח רעב!';a.textContent='הוסף דשן';}
   else if(n<=2.0){p.textContent='🌿😄';s.textContent='מושלם!';a.textContent='המשיכו כך';
-    if(!isInit&&!ecWon){ecWon=true;addLv(15);document.getElementById('ec-win').classList.remove('hidden');setTimeout(()=>document.getElementById('growee-q').classList.add('show'),600);}}
+    if(!isInit&&!ecWon){ecWon=true;revealSlider('ec', 'growee-q', GC.restoringLesson);}}
   else if(n<=3){p.textContent='😰';s.textContent='קצת גבוה';a.textContent='דלל עם מים';}
   else{p.textContent='🔥😵';s.textContent='שריפה!';a.textContent='דלל מיד!';}
 }
 
 // ═══ MISSIONS ═══
-function mc(n){mcCnt++;document.getElementById('m'+n).classList.add('done');addLv(6);document.getElementById('mp').textContent=mcCnt+' מתוך 6 ✓';if(mcCnt===3)document.getElementById('bonus-m').classList.remove('hidden');if(mcCnt===6){addLv(10);document.getElementById('bm').classList.remove('hidden');}}
+function mc(n) {
+  const card = document.getElementById('m'+n);
+  const checked = card.querySelector('input').checked;
+  card.classList.toggle('done',checked);
+  const count = document.querySelectorAll('#step-6 .mission-card input:checked').length;
+  document.getElementById('mp').textContent = count+' מתוך 6 ✓';
+  document.getElementById('bonus-m').classList.toggle('hidden',count<3);
+  document.getElementById('bm').classList.toggle('hidden',count<6);
+  if (checked) awardOnce('mission'+n,6);
+  if (count===6) awardOnce('missions',10);
+}
 
 // ═══ DATA ═══
 function submitData(){
@@ -886,6 +915,8 @@ document.getElementById('lc').textContent=lv;
 document.getElementById('fl').textContent='🌿 '+lv;
 buildDots();
 GC.lessonPassport.restore((p, entry) => {
+  if (p.passportAwards?.['middle:5:ph']) { phWon=true; revealSlider('ph', 'ph-q', true); }
+  if (p.passportAwards?.['middle:5:ec']) { ecWon=true; revealSlider('ec', 'growee-q', true); }
   const select = document.getElementById('dc');
   select.querySelector('[data-legacy]')?.remove();
   const color = String(entry.color ?? '');

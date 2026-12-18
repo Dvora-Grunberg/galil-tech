@@ -22,8 +22,12 @@
       const ctrl=new AbortController();
       const timer=setTimeout(()=>ctrl.abort(),15000);
       try {
-        const res=await fetch(c.url,{method:'POST',body:JSON.stringify({...values,token:c.token,type}),
-          keepalive,signal:ctrl.signal,referrerPolicy:'no-referrer'});
+        const body=JSON.stringify({...values,token:c.token,type});
+        // Long Hebrew answers can be below the sheet's character limit but
+        // above the browser's 64 KiB keepalive budget. Use a regular POST then.
+        const res=await fetch(c.url,{method:'POST',body,
+          keepalive:keepalive && new Blob([body]).size < 65536,
+          signal:ctrl.signal,referrerPolicy:'no-referrer'});
         const result=await res.json();
         return still(epoch) ? result : changed;
       } finally { clearTimeout(timer); }
@@ -80,8 +84,17 @@
     if (sending===task) sending=null;
     if (res.ok && res.revision && still(epoch) && baseline()?.revision===diff.delta.revision) {
       remember(res.revision,diff.state);
+      document.getElementById('gc-save-size')?.remove();
     }
     if (res.error==='conflict') warnConflict();
+    if (res.error==='invalid_data' && diff.delta.passport1?.length>49000 &&
+        still(epoch) && document.body && !document.getElementById('gc-save-size')) {
+      const msg=document.createElement('p');
+      msg.id='gc-save-size'; msg.setAttribute('role','alert');
+      msg.style.cssText='background:#fff5da;color:#713f12;padding:14px;text-align:center;font-weight:bold';
+      msg.textContent='אין מספיק מקום בחשבון לשמירת כל התשובות. השינויים נשמרו במחשב הזה בלבד. לפני היציאה שמרו עותק של התשובות ופנו למורה.';
+      document.body.prepend(msg);
+    }
     return res;
   }
   function warnConflict() {

@@ -15,6 +15,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../../data/sheets-config.js"></script>
   <script src="../../assets/sheets-sync.js"></script>
+  <script src="../../assets/lesson-progress.js"></script>
   <style>
     /* ── סגנונות ייחודיים לשיעור 2 יסודי ── */
     .pick-btn { border:2px solid #e5e7eb; cursor:pointer; transition:all .2s; border-radius:12px; background:white; }
@@ -143,7 +144,7 @@
 
     <div class="bg-white border-2 border-gray-100 rounded-2xl p-5 mb-4">
       <p class="font-bold text-lg mb-3">❓ איזו דרך עובדת <u>עם</u> הטבע?</p>
-      <div class="grid grid-cols-3 gap-3" id="w1">
+      <div class="grid grid-cols-3 gap-3" id="w1" data-retry-context="בדרך א מרססים חומר שקוטל את כל החרקים. בדרך ב נותנים לציפורים ולפרות משה רבנו לאכול את המזיקים.">
         <div class="quiz-opt p-3 text-center font-bold" onclick="ansQ(this,false,'w1')">🧴 דרך א׳</div>
         <div class="quiz-opt p-3 text-center font-bold" onclick="ansQ(this,true,'w1')" data-correct="true">🐞 דרך ב׳</div>
         <div class="quiz-opt p-3 text-center font-bold" onclick="ansQ(this,false,'w1')">אין הבדל</div>
@@ -165,7 +166,7 @@
         <div class="bg-white rounded-xl p-3"><span class="text-3xl block">🎃</span><b>דלעת</b><br>עלים רחבים שעושים צל, ועשבים רעים לא גדלים</div>
       </div>
       <p class="font-bold mb-3">❓ למה זו חקלאות שעובדת עם הטבע?</p>
-      <div class="grid gap-3" id="w2">
+      <div class="grid gap-3" id="w2" data-retry-context="בגינת שלוש האחיות השעועית מטפסת על התירס והדלעת מצלה על הקרקע.">
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'w2')">כי מרססים את הגינה הרבה</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,true,'w2')" data-correct="true">כי כל צמח עוזר לצמחים האחרים</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'w2')">כי כל צמח גדל לבד, רחוק מהאחרים</div>
@@ -363,7 +364,7 @@
 
     <div id="b2-wrap" class="reveal bg-white border-2 border-gray-100 rounded-2xl p-5">
       <p class="font-bold text-lg mb-3">❓ למה?</p>
-      <div class="grid gap-3" id="b2">
+      <div class="grid gap-3" id="b2" data-retry-context="בהצפה מתבזבזים יותר מים מאשר בטפטוף.">
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,true,'b2')" data-correct="true">המים הולכים גם לשביל ולעשבים</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'b2')">הטפטוף יקר יותר</div>
         <div class="quiz-opt p-3 font-bold" onclick="ansQ(this,false,'b2')">הכוס יותר יפה</div>

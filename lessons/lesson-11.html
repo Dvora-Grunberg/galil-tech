@@ -14,6 +14,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
     .step-panel{display:none;animation:fadeUp .4s ease;} .step-panel.active{display:block;}
@@ -321,10 +322,13 @@ function checkStep5(){if(insightSaved&&entry11Saved)document.getElementById('btn
 const mascotLines={1:'ביג דאטה — נתונים שמדברים אחד עם השני',2:'3 גרפים — כל אחד לסיפור אחר',3:'Prospera — ישראל שמשנה חקלאות עולמית',4:'הגרף שלכם! נתוני השתיל האישי',5:'מדען נתונים — תובנה מהנתונים','6':'שיעור 11 הסתיים! AI מחכה ⭐'};
 function updateMascot(s){mascotSay(mascotLines[s]||'','🌱');}
 function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=document.getElementById('mascot-bubble');if(emoji)m.textContent=emoji;b.textContent=msg;b.classList.remove('hidden');m.classList.add('mascot-bounce');clearTimeout(mascotSay._t);mascotSay._t=setTimeout(()=>{b.classList.add('hidden');m.classList.remove('mascot-bounce');},5000);}
+function restoreLessonSubmission(p){
+  if(p.lesson11)document.getElementById('p11-obs').value=p.lesson11.obs||'';if(p.lesson11Insight){document.getElementById('insight-text').value=p.lesson11Insight;insightSaved=true;}
+  if(p.lesson11){entry11Saved=true;}checkStep5();
+}
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();loadChart();
-  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');if(p.lesson11)document.getElementById('p11-obs').value=p.lesson11.obs||'';if(p.lesson11Insight){document.getElementById('insight-text').value=p.lesson11Insight;insightSaved=true;}if(p.lesson11){entry11Saved=true;}checkStep5();}catch(e){}
   mascotSay(mascotLines[1],'🌱');
 }
 init();

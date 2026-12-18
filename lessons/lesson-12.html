@@ -14,6 +14,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-progress.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
     .step-panel{display:none;animation:fadeUp .4s ease;} .step-panel.active{display:block;}
@@ -273,7 +274,8 @@ function buildHall(){
   const z=document.getElementById('hallucination-zone');
   hallData.forEach((item,i)=>{
     const d=document.createElement('div');d.id='hall-'+i;d.className='bg-gray-50 rounded-2xl p-4';
-    d.innerHTML=`<p class="text-sm text-gray-800 mb-3 font-bold">💬 "${item.q}"</p><div class="flex gap-3"><button class="flex-1 py-3 rounded-xl font-bold bg-green-100 hover:bg-green-200 text-green-800" onclick="hallAns(${i},true,this)">✅ נכון</button><button class="flex-1 py-3 rounded-xl font-bold bg-red-100 hover:bg-red-200 text-red-800" onclick="hallAns(${i},false,this)">🔴 הזיה</button></div><div id="hall-fb-${i}" class="hidden mt-2 rounded-xl p-2 text-sm"></div>`;
+    d.innerHTML=`<p class="text-sm text-gray-800 mb-3 font-bold">💬 "${item.q}"</p><div class="flex gap-3"><button class="flex-1 py-3 rounded-xl font-bold bg-green-100 hover:bg-green-200 text-green-800" data-ok="${item.correct ? 1 : 0}" data-retry-label="נכון" onclick="hallAns(${i},true,this)">✅ נכון</button><button class="flex-1 py-3 rounded-xl font-bold bg-red-100 hover:bg-red-200 text-red-800" data-ok="${item.correct ? 0 : 1}" data-retry-label="הזיה" onclick="hallAns(${i},false,this)">🔴 הזיה</button></div><div id="hall-fb-${i}" class="hidden mt-2 rounded-xl p-2 text-sm"></div>`;
+    d.querySelector('.flex').dataset.retryContext='האם התשובה של הבינה המלאכותית נכונה או שהיא המציאה מידע?';
     z.appendChild(d);
   });
 }
@@ -282,7 +284,7 @@ function hallAns(i,isCorrect,el){
   const ok=isCorrect===hallData[i].correct;el.classList.add(ok?'bg-green-300':'bg-red-300');
   const fb=document.getElementById('hall-fb-'+i);fb.className='mt-2 rounded-xl p-2 text-sm '+(ok?'bg-green-50 text-green-800':'bg-red-50 text-red-800');fb.textContent=(ok?'✅ ':' ❌ ')+hallData[i].label;fb.classList.remove('hidden');
   hallDone++;
-  if(hallDone===hallData.length){document.getElementById('hall-done').classList.remove('hidden');document.getElementById('btn2').classList.remove('hidden');addLv(5);mascotSay('מומחה הזיות! 4/4 — תמיד לאמת','🕵️');}
+  if(hallDone===hallData.length){document.getElementById('hall-done').classList.remove('hidden');document.getElementById('btn2').classList.remove('hidden');addLv(5);mascotSay('בדקתם את כל התשובות! חשוב לאמת מידע','🕵️');}
 }
 function saveAIwork(){
   if(aiSaved)return;const q=document.getElementById('ai-question').value.trim(),a=document.getElementById('ai-answer').value.trim();
@@ -298,10 +300,13 @@ function saveEntry12(){
 const mascotLines={1:'AI = כלי חזק עם גבולות ברורים',2:'תפוס את ההזיה! AI יכול לטעות בביטחון',3:'Beewise+AI = סינרגיה טכנולוגית',4:'שאל את ה-AI על הפרויקט שלכם',5:'הנחיה + השוואה לתצפית','6':'שיעור 12 הסתיים! פאזה 4 מתחילה ⭐'};
 function updateMascot(s){mascotSay(mascotLines[s]||'','🌱');}
 function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=document.getElementById('mascot-bubble');if(emoji)m.textContent=emoji;b.textContent=msg;b.classList.remove('hidden');m.classList.add('mascot-bounce');clearTimeout(mascotSay._t);mascotSay._t=setTimeout(()=>{b.classList.add('hidden');m.classList.remove('mascot-bounce');},5000);}
+function restoreLessonSubmission(p){
+  if(p.lesson12){document.getElementById('p12-obs').value=p.lesson12.obs||'';entry12Saved=true;document.getElementById('btn5').classList.remove('hidden');}
+  if(p.lesson12AI){document.getElementById('ai-question').value=p.lesson12AI.q||'';document.getElementById('ai-answer').value=p.lesson12AI.a||'';document.getElementById('ai-compare').value=p.lesson12AI.compare||'';aiSaved=true;document.getElementById('ai-saved').classList.remove('hidden');document.getElementById('btn4').classList.remove('hidden');}
+}
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   buildHall();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');if(p.lesson12){document.getElementById('p12-obs').value=p.lesson12.obs||'';entry12Saved=true;document.getElementById('btn5').classList.remove('hidden');}if(p.lesson12AI){document.getElementById('ai-question').value=p.lesson12AI.q||'';document.getElementById('ai-answer').value=p.lesson12AI.a||'';document.getElementById('ai-compare').value=p.lesson12AI.compare||'';aiSaved=true;document.getElementById('ai-saved').classList.remove('hidden');document.getElementById('btn4').classList.remove('hidden');}}catch(e){}
   mascotSay(mascotLines[1],'🌱');
 }
 init();
