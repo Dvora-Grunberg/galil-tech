@@ -64,6 +64,9 @@
     for (const k of Object.keys(state)) if (state[k]!==base.values[k]) delta[k]=state[k];
     return Object.keys(delta).length ? {delta:{...delta,revision:base.revision},state} : null;
   }
+  // Use the same account revision for lessons and the standalone editor.
+  GC_SYNC.passportPending=()=>pending()?.delta.passport1!==undefined;
+  GC_SYNC.hasStudentSnapshot=()=>!!(GC_ID.getIdentity() && baseline()?.revision);
   let syncTimer=null, sending=null;
   async function send() {
     const epoch=GC_ID.epoch();
@@ -150,7 +153,7 @@
       remember(resp.revision,remote);
       if (pending()) GC_SYNC.scheduleSync();
     }
-    return {ok:true,rows:[row]};
+    return {ok:true,rows:[row],conflict};
   }
   GC_SYNC.acceptLogin=resp=>applyRow(resp,true);
   GC_SYNC.pullMine=()=>studentRequest('student_read').then(r=>r.ok ? applyRow(r,false) : r);

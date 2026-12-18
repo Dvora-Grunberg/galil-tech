@@ -30,8 +30,6 @@
     <div class="flex gap-4 text-sm">
       <a href="index.html" class="hover:text-lime-300">🏠</a>
       <a href="leaves.html" class="hover:text-lime-300">🏆 עלים</a>
-      <a href="shop.html" class="hover:text-lime-300">🛒 חנות</a>
-      <a href="wall.html" class="hover:text-lime-300">🛠 קיר</a>
     </div>
   </div>
 </nav>
@@ -130,9 +128,14 @@ function render() {
   // Per-lesson bars
   const barsEl = document.getElementById('lesson-bars');
   barsEl.innerHTML = '';
-  for (let i = 1; i <= 17; i++) {
+  const lessonIds = Array.from({length:17}, (_, i) => i + 1);
+  if (Number(GC_STORE.getItem('ls55')) > 0 || GC_STORE.getItem('gc_side_55') === '1' || GC_ID.computeUnlockedThrough() >= 6) {
+    lessonIds.splice(5, 0, 55);
+  }
+  const targets = GC.LESSON_TARGET?.[GC_ID.getIdentity()?.track] || {};
+  for (const i of lessonIds) {
     const n = parseInt(GC_STORE.getItem('ls' + i) || '0');
-    const maxN = (window.GC && GC.LESSON_MAX && GC.LESSON_MAX[i]) || 65;
+    const maxN = targets[i] || GC.LESSON_MAX?.[i] || 65;
     const pct = Math.min(100, Math.round((n / maxN) * 100));
     const div = document.createElement('div');
     div.className = 'flex flex-col items-center gap-1';
@@ -141,7 +144,7 @@ function render() {
       <div class="w-6 bg-gray-100 rounded-full overflow-hidden" style="height:48px;display:flex;align-items:flex-end;">
         <div class="w-full rounded-full ${n > 0 ? 'bg-lime-500' : 'bg-gray-200'}" style="height:${pct}%;transition:height .5s;"></div>
       </div>
-      <span class="text-xs text-gray-400">${i}</span>
+      <span class="text-xs text-gray-400">${i === 55 ? '5.5' : i}</span>
     `;
     barsEl.appendChild(div);
   }
@@ -149,7 +152,7 @@ function render() {
 
 // שלב 9ה: לפני הרינדור, למשוך התקדמות אמיתית מהגיליון (אם הסנכרון פעיל) - כדי שנתונים
 // יופיעו נכון גם על מכשיר חדש, לא רק localStorage של המכשיר הזה.
-(window.GC_SYNC ? GC_SYNC.pullMine() : Promise.resolve()).finally(render);
+(window.GC_SYNC?.hydrated || Promise.resolve()).finally(render);
 </script>
 </body>
 </html>

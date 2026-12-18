@@ -133,3 +133,33 @@ textarea:focus,
 input[type=number]:focus,
 input[type=text]:focus,
 select:focus { outline: 2px solid #84cc16; }
+
+/* Home navigation and progress use the existing palette and typography. */
+#body :is(#lessons-section, #sims-section, #tools-section) { scroll-margin-top: 84px; }
+.home-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.home-leaves:hover > :first-child { text-decoration: underline; }
+#home-meter {
+  display: block;
+  width: 100%;
+  height: .5rem;
+  appearance: none;
+  border: none;
+  background: rgb(255 255 255 / 20%);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+#home-meter::-webkit-progress-bar { background: transparent; }
+#home-meter::-webkit-progress-value { background: currentColor; border-radius: 1rem; }
+#home-meter::-moz-progress-bar { background: currentColor; border-radius: 1rem; }
+#body :is(.home-brand, .home-links a, .home-actions a, .home-leaves, .home-activities a, .home-staff):focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+@media (max-width: 900px) {
+  #body :is(#lessons-section, #sims-section, #tools-section) { scroll-margin-top: 142px; }
+}
+@media (max-width: 420px) {
+  .mode-student .gc-account-nav-inner { padding-inline: 10px; }
+  .mode-student .home-intro { padding-inline: 12px; }
+  .home-links { column-gap: 6px; }
+}

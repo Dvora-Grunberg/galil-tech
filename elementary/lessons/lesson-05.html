@@ -15,6 +15,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../../data/sheets-config.js"></script>
   <script src="../../assets/sheets-sync.js"></script>
+  <script src="../../assets/lesson-passport.js"></script>
   <style>
     /* ── סגנונות ייחודיים לשיעור 5 יסודי ── */
     .pick-btn { border:2px solid #e5e7eb; cursor:pointer; transition:all .2s; border-radius:12px; background:white; }
@@ -372,7 +373,7 @@
       <div class="mission-card border-2 border-gray-100 rounded-xl p-3 flex gap-3 items-center cursor-pointer" onclick="checkTask(this,1)"><span class="mission-icon text-2xl">📏</span><span class="font-bold">ב. מדדנו את גובה השתיל</span></div>
       <div class="mission-card border-2 border-gray-100 rounded-xl p-3 flex gap-3 items-center cursor-pointer" onclick="checkTask(this,2)"><span class="mission-icon text-2xl">🍋</span><span class="font-bold">ג. מדדנו pH (עם המורה או עם חבר/ה מתקדם/ת)</span></div>
       <div class="mission-card border-2 border-gray-100 rounded-xl p-3 flex gap-3 items-center cursor-pointer" onclick="checkTask(this,3)"><span class="mission-icon text-2xl">🍵</span><span class="font-bold">ד. מדדנו EC (עם המורה או עם חבר/ה מתקדם/ת)</span></div>
-      <div class="mission-card border-2 border-gray-100 rounded-xl p-3 flex gap-3 items-center cursor-pointer" onclick="checkTask(this,4)"><span class="mission-icon text-2xl">📸</span><span class="font-bold">ה. הסתכלנו על העלים וצילמנו לקיר</span></div>
+      <div class="mission-card border-2 border-gray-100 rounded-xl p-3 flex gap-3 items-center cursor-pointer" onclick="checkTask(this,4)"><span class="mission-icon text-2xl">📸</span><span class="font-bold">ה. הסתכלנו על העלים וצילמנו לתיעוד</span></div>
     </div>
 
     <div id="measure-wrap" class="reveal bg-lime-50 border-2 border-lime-200 rounded-2xl p-5">
@@ -380,25 +381,25 @@
       <div class="grid grid-cols-2 gap-3 mb-4">
         <div>
           <label for="m-height" class="block font-bold text-gray-700 mb-1 text-sm">📏 גובה (ס״מ)</label>
-          <input id="m-height" data-answer-key="l05e_height" type="number" inputmode="decimal" min="0" max="100" placeholder="למשל: 8" class="w-full border-2 border-lime-200 rounded-xl p-3 text-xl font-black text-center outline-none focus:border-lime-500">
+          <input id="m-height" data-answer-key="l05e_height" type="number" inputmode="decimal" min="0" step="any" placeholder="למשל: 8" class="w-full border-2 border-lime-200 rounded-xl p-3 text-xl font-black text-center outline-none focus:border-lime-500">
         </div>
         <div>
           <label for="m-leaves" class="block font-bold text-gray-700 mb-1 text-sm">🍃 כמה עלים?</label>
-          <input id="m-leaves" data-answer-key="l05e_leaves" type="number" inputmode="numeric" min="0" max="100" placeholder="למשל: 5" class="w-full border-2 border-lime-200 rounded-xl p-3 text-xl font-black text-center outline-none focus:border-lime-500">
+          <input id="m-leaves" data-answer-key="l05e_leaves" type="number" inputmode="numeric" min="0" step="1" placeholder="למשל: 5" class="w-full border-2 border-lime-200 rounded-xl p-3 text-xl font-black text-center outline-none focus:border-lime-500">
         </div>
         <div>
           <label for="m-ph" class="block font-bold text-gray-700 mb-1 text-sm">🍋 pH</label>
-          <input id="m-ph" data-answer-key="l05e_ph" type="number" inputmode="decimal" step="0.1" min="0" max="14" placeholder="למשל: 6.2" oninput="zone('ph')" class="w-full border-2 border-lime-200 rounded-xl p-3 text-xl font-black text-center outline-none focus:border-lime-500">
+          <input id="m-ph" data-answer-key="l05e_ph" type="number" inputmode="decimal" step="any" min="0" max="14" placeholder="למשל: 6.2" oninput="zone('ph')" class="w-full border-2 border-lime-200 rounded-xl p-3 text-xl font-black text-center outline-none focus:border-lime-500">
           <p id="z-ph" class="text-xs font-bold mt-1 text-center"></p>
         </div>
         <div>
           <label for="m-ec" class="block font-bold text-gray-700 mb-1 text-sm">🍵 EC</label>
-          <input id="m-ec" data-answer-key="l05e_ec" type="number" inputmode="decimal" step="0.1" min="0" max="10" placeholder="למשל: 1.5" oninput="zone('ec')" class="w-full border-2 border-lime-200 rounded-xl p-3 text-xl font-black text-center outline-none focus:border-lime-500">
+          <input id="m-ec" data-answer-key="l05e_ec" type="number" inputmode="decimal" step="any" min="0" placeholder="למשל: 1.5" oninput="zone('ec')" class="w-full border-2 border-lime-200 rounded-xl p-3 text-xl font-black text-center outline-none focus:border-lime-500">
           <p id="z-ec" class="text-xs font-bold mt-1 text-center"></p>
         </div>
       </div>
       <label for="m-obs" class="block text-sm font-bold text-gray-700 mb-1">👀 איך העלים נראים? (ירוקים, צהובים, כתמים...)</label>
-      <input id="m-obs" data-answer-key="l05e_observe" type="text" maxlength="100" placeholder="העלים..." class="w-full border-2 border-lime-200 rounded-xl p-3 outline-none focus:border-lime-500 mb-3">
+      <textarea id="m-obs" data-answer-key="l05e_observe" rows="2" maxlength="1500" placeholder="העלים..." class="w-full border-2 border-lime-200 rounded-xl p-3 outline-none focus:border-lime-500 mb-3"></textarea>
       <p class="text-xs text-gray-500 mb-3">מספר מחוץ לאזור הירוק? זה לא כישלון, זה מידע! רושמים ומספרים למורה.</p>
       <button onclick="saveMeasure()" class="w-full bg-green-700 hover:bg-green-600 text-white py-3 rounded-2xl font-black shadow">💾 שמירת המדידה</button>
       <p id="measure-saved" class="hidden mt-3 text-center font-bold text-lime-800">✅ נשמר בדרכון, ליד המדידה משיעור 4!</p>
@@ -428,7 +429,7 @@
     <div class="bg-green-50 border-2 border-green-200 rounded-2xl p-5 mb-5">
       <h3 class="font-black text-green-900 mb-1">📔 דרכון: עמוד 5</h3>
       <label for="p-water" class="block font-bold text-gray-700 mb-2">מה המים של השתיל שלי צריכים, כדי שיהיה לו טוב?</label>
-      <textarea id="p-water" data-answer-key="l05e_passport" rows="2" maxlength="200" placeholder="המים צריכים להיות..." class="w-full border-2 border-green-200 rounded-xl p-3 outline-none resize-none focus:border-green-500"></textarea>
+      <textarea id="p-water" data-answer-key="l05e_passport" rows="2" maxlength="2000" placeholder="המים צריכים להיות..." class="w-full border-2 border-green-200 rounded-xl p-3 outline-none resize-none focus:border-green-500"></textarea>
       <p class="text-xs text-gray-500 mt-1">אפשר לכתוב משפט קצר. אפשר גם בערבית. 🙂</p>
       <button onclick="savePassport5()" class="mt-3 w-full bg-green-700 hover:bg-green-600 text-white py-3 rounded-2xl font-black shadow">📔 שמירה בדרכון</button>
       <p id="passport-saved" class="hidden mt-3 text-center font-bold text-lime-800">✨ נשמר בדרכון!</p>
@@ -574,44 +575,32 @@ function zone(k) {
   return inside;
 }
 
-let measureSaved = false;
 function saveMeasure() {
+  if (!GC.lessonPassport.validNumbers('m-height', 'm-leaves', 'm-ph', 'm-ec')) return;
   const h = document.getElementById('m-height').value.trim();
   const n = document.getElementById('m-leaves').value.trim();
   const ph = document.getElementById('m-ph').value.trim();
   const ec = document.getElementById('m-ec').value.trim();
   if (h === '' || (ph === '' && ec === '')) { mascotSay('חסר גובה, או לפחות מספר אחד מהמדים 📏', '🤔'); return; }
   const obs = document.getElementById('m-obs').value.trim();
-  GC.saveOpenAnswer('l05e_height', h);
-  if (n !== '') GC.saveOpenAnswer('l05e_leaves', n);
-  if (ph !== '') GC.saveOpenAnswer('l05e_ph', ph);
-  if (ec !== '') GC.saveOpenAnswer('l05e_ec', ec);
-  if (obs) GC.saveOpenAnswer('l05e_observe', obs);
-  document.getElementById('measure-saved').classList.remove('hidden');
-  if (ph !== '' && ec !== '') document.getElementById('badge-hands').classList.remove('hidden');
-  if (measureSaved) return; // תיקון אחרי שמירה = מעדכן את התשובות, לא מוסיף מדידה כפולה
-  measureSaved = true;
-  // אותו מבנה כמו שיעור 4 יסודי ושיעור 5 חטיבה - רצף מדידות לאורך השנה
-  GC.pushPassport('measurements', {
-    lesson: 5, height: parseFloat(h) || 0, leaves: parseInt(n) || 0,
-    ph: ph === '' ? null : parseFloat(ph), ec: ec === '' ? null : parseFloat(ec),
-    obs: obs, ts: Date.now()
+  const award = GC.lessonPassport.saveMeasurement({
+    height: Number(h), leaves: n === '' ? null : Number(n), obs,
+    ph: ph === '' ? null : Number(ph), ec: ec === '' ? null : Number(ec)
   });
-  GC.addLeaves(5, 'S');
+  if (award == null) return;
+  document.getElementById('measure-saved').classList.remove('hidden');
+  document.getElementById('badge-hands').classList.toggle('hidden', ph === '' || ec === '');
+  if (award) GC.addLeaves(5, 'S');
   GC.showBtn('btn5');
   mascotSay('מדידה שנייה בדרכון! ⚗️', '🌱');
 }
 
 // ── STEP 6: דרכון ──
-let passportSaved = false;
 function savePassport5() {
   const v = document.getElementById('p-water').value.trim();
   if (!v) { mascotSay('כתבו משפט אחד קטן 🙂', '📔'); return; }
-  GC.saveOpenAnswer('l05e_passport', v);
+  if (GC.lessonPassport.saveNote(v) == null) return;
   document.getElementById('passport-saved').classList.remove('hidden');
-  if (passportSaved) return;
-  passportSaved = true;
-  GC.addLeaves(5, 'S');
   mascotSay('נשמר בדרכון! 📔', '🌱');
 }
 
@@ -646,6 +635,9 @@ function init() {
   GC.initTouch('.drag-item', '.drop-zone', dropAny);
 
   GC.bindOpenAnswers();
+  GC.lessonPassport.restore((p, entry) => ({
+    'm-height':entry.height, 'm-leaves':entry.leaves, 'm-ph':entry.ph, 'm-ec':entry.ec, 'm-obs':entry.obs
+  }));
 }
 
 // ── TUTORIAL (פעם אחת, id l05e) - סקלה + סליידר (פיצ'ר חדש) ──

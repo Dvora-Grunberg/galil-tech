@@ -725,11 +725,11 @@ GC._initPlantTwin = function() {
   wrap.id = 'gc-plant-twin';
   wrap.style.cssText = 'position:fixed;bottom:72px;left:8px;z-index:41;';
   wrap.innerHTML = `
-    <div id="gc-pt-avatar" style="width:48px;height:48px;border-radius:50%;background:white;border:2.5px solid #d1fae5;display:flex;align-items:center;justify-content:center;font-size:1.6rem;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.1);transition:all .3s;user-select:none;" title="${name}">
+    <div id="gc-pt-avatar" style="width:48px;height:48px;border-radius:50%;background:white;border:2.5px solid #d1fae5;display:flex;align-items:center;justify-content:center;font-size:1.6rem;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.1);transition:all .3s;user-select:none;">
       ${emoji}
     </div>
     <div id="gc-pt-tip" style="display:none;position:absolute;bottom:54px;left:0;background:white;border:2px solid #d1fae5;border-radius:14px;padding:10px 14px;min-width:150px;box-shadow:0 4px 20px rgba(0,0,0,.12);font-family:Heebo,sans-serif;">
-      <div style="font-weight:900;font-size:.85rem;color:#166534;">${emoji} ${name}</div>
+      <div id="gc-pt-name" style="font-weight:900;font-size:.85rem;color:#166534;overflow-wrap:anywhere"></div>
       <div id="gc-pt-earned" style="font-size:.75rem;color:#6b7280;margin-top:4px;">0 עלים 🌿</div>
       <div id="gc-pt-level" style="font-size:.75rem;color:#16a34a;"></div>
     </div>
@@ -741,6 +741,8 @@ GC._initPlantTwin = function() {
   GC._plantTwinEl = wrap;
 
   const avatar = document.getElementById('gc-pt-avatar');
+  avatar.title = name;
+  document.getElementById('gc-pt-name').textContent = emoji + ' ' + name;
   const tip = document.getElementById('gc-pt-tip');
   avatar.addEventListener('click', () => {
     const att = document.getElementById('gc-pt-attention');

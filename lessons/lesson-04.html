@@ -15,6 +15,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-passport.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
     .step-panel{display:none;animation:fadeUp .4s ease;}
@@ -120,7 +121,7 @@
     <div class="flex gap-4 text-sm">
       <a href="../index.html" class="hover:text-lime-300">🏠</a>
       <a href="lesson-03.html" class="hover:text-lime-300">← שיעור 3</a>
-      <a href="../wall.html" class="hover:text-lime-300">🛠 קיר</a>
+      <a href="../passport.html" class="hover:text-lime-300">📔 דרכון השתיל שלי</a>
       <a href="../leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -428,16 +429,16 @@
         <div class="flex flex-wrap gap-4">
           <div>
             <label for="p4-height" class="block text-sm text-gray-700 mb-1 font-bold">📏 גובה השתיל (ס"מ):</label>
-            <input id="p4-height" type="number" min="0" max="100" step="0.5" placeholder="0" class="w-32 border-2 border-green-200 rounded-xl p-3 text-sm outline-none focus:border-green-500">
+            <input id="p4-height" type="number" min="0" step="any" placeholder="0" class="w-32 border-2 border-green-200 rounded-xl p-3 text-sm outline-none focus:border-green-500">
           </div>
           <div>
             <label for="p4-leaves" class="block text-sm text-gray-700 mb-1 font-bold">🍃 מספר עלים:</label>
-            <input id="p4-leaves" type="number" min="0" max="50" placeholder="0" class="w-32 border-2 border-green-200 rounded-xl p-3 text-sm outline-none focus:border-green-500">
+            <input id="p4-leaves" type="number" min="0" step="1" placeholder="0" class="w-32 border-2 border-green-200 rounded-xl p-3 text-sm outline-none focus:border-green-500">
           </div>
         </div>
         <div>
           <label class="block text-sm text-gray-700 mb-1 font-bold">👁️ תצפית (מה ראיתם?):</label>
-          <textarea id="p4-obs" rows="2" maxlength="150" placeholder="העלים נראים... ראיתי..." class="w-full border-2 border-green-200 rounded-xl p-3 text-sm outline-none resize-none focus:border-green-500"></textarea>
+          <textarea id="p4-obs" rows="2" maxlength="1500" placeholder="העלים נראים... ראיתי..." class="w-full border-2 border-green-200 rounded-xl p-3 text-sm outline-none resize-none focus:border-green-500"></textarea>
         </div>
       </div>
       <button onclick="saveEntry4()" class="mt-4 w-full bg-green-700 hover:bg-green-600 text-white py-3 rounded-xl font-black shadow transition-colors">📔 שמור מדידה ראשונה</button>
@@ -650,27 +651,30 @@ function checkMeasure(el, idx) {
   if (measureCount >= 3 && !measureLeaves) {
     measureLeaves = true;
     document.getElementById('measure-done').classList.remove('hidden');
-    addLv(20);
+    if (GC.lessonPassport.commit('missions', p => !!p.done?.[4])) addLv(20);
+    else document.getElementById('measure-done').textContent = '📏 משימות המדידה הושלמו!';
     mascotSay('מדידה ראשונה! זו הנתון הבסיסי שיושווה בכל שיעור 📏', '🌱');
     checkStep5Done();
   }
 }
 
 function saveEntry4() {
-  if (entry4Saved) return;
+  if (!GC.lessonPassport.validNumbers('p4-height', 'p4-leaves')) return;
   const h = document.getElementById('p4-height').value;
   const leafCount = document.getElementById('p4-leaves').value;
   const obs = document.getElementById('p4-obs').value.trim();
   if (!h && !obs) { mascotSay('מלאו לפחות גובה או תצפית!', '📔'); return; }
-  const existing = JSON.parse(GC_STORE.getItem('passport1') || '{}');
-  existing.lesson4 = Object.assign(existing.lesson4 || {}, { height: h, leaves: leafCount, obs, date: new Date().toLocaleDateString('he-IL') });
-  GC_STORE.setItem('passport1', JSON.stringify(existing));
+  const award = GC.lessonPassport.saveMeasurement({
+    height: h === '' ? null : Number(h), leaves: leafCount === '' ? null : Number(leafCount), obs
+  });
+  if (award == null) return;
   entry4Saved = true;
   document.getElementById('p4-saved').classList.remove('hidden');
-  addLv(10);
+  if (award) addLv(10);
+  else document.getElementById('p4-saved').textContent = '✅ המדידה עודכנה בדרכון';
   mascotSay('מדידה ראשונה נשמרה! עכשיו – שדה שלם 🚜', '📔');
   checkStep5Done();
-  maybeStartFieldTutorial();
+  if (award) maybeStartFieldTutorial();
 }
 
 function checkStep5Done() {
@@ -681,17 +685,19 @@ function checkStep5Done() {
 let fieldGameSaved = false;
 
 function saveFieldGame() {
-  if (fieldGameSaved) return;
   const r1 = document.getElementById('fg-r1').value.trim();
   const r2 = document.getElementById('fg-r2').value.trim();
   if (r1.length < 4 || r2.length < 4) { mascotSay('ענו על שתי השאלות – משפט קצר מספיק', '💭'); return; }
-  const existing = JSON.parse(GC_STORE.getItem('passport1') || '{}');
-  existing.lesson4 = existing.lesson4 || {};
-  existing.lesson4.fieldGame = Object.assign({}, FieldGame.lastResult(), { r1, r2 });
-  GC_STORE.setItem('passport1', JSON.stringify(existing));
+  const award = GC.lessonPassport.commit('fieldGame', p => {
+    const old = p.lesson4?.fieldGame;
+    p.lesson4 = {...p.lesson4, fieldGame: {...old, ...FieldGame.lastResult(), r1, r2}};
+    return !!old;
+  });
+  if (award == null) return;
   fieldGameSaved = true;
   document.getElementById('fg-saved').classList.remove('hidden');
-  addLv(10);
+  if (award) addLv(10);
+  else document.getElementById('fg-saved').textContent = '✅ התשובות עודכנו בדרכון';
   mascotSay('בדיוק בגלל זה חקלאים צריכים חיישנים! 📡', '🚜');
   checkStep5Done();
 }
@@ -1014,18 +1020,10 @@ function init() {
   document.getElementById('lc').textContent = lv;
   document.getElementById('final-lv').textContent = lv;
   updateHeader();
-  try {
-    const p = JSON.parse(GC_STORE.getItem('passport1') || '{}');
-    if (p.lesson4) {
-      document.getElementById('p4-height').value = p.lesson4.height || '';
-      document.getElementById('p4-leaves').value = p.lesson4.leaves || '';
-      document.getElementById('p4-obs').value = p.lesson4.obs || '';
-      if (p.lesson4.fieldGame) {
-        document.getElementById('fg-r1').value = p.lesson4.fieldGame.r1 || '';
-        document.getElementById('fg-r2').value = p.lesson4.fieldGame.r2 || '';
-      }
-    }
-  } catch(e) {}
+  GC.lessonPassport.restore((p, entry) => ({
+    'p4-height':entry.height, 'p4-leaves':entry.leaves, 'p4-obs':entry.obs,
+    'fg-r1':entry.fieldGame?.r1, 'fg-r2':entry.fieldGame?.r2
+  }));
   mascotSay(mascotLines[1], '🌱');
 
   GC._initPlantTwin();

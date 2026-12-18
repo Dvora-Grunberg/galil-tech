@@ -42,7 +42,7 @@
   // An older lesson tab can have stale inputs, counters and debounced answers
   // even when it belongs to the same account. Freeze that editor on a change
   // from another tab. Check synchronously as well as on the storage event.
-  const editor = /(?:^|\/)(?:lessons|simulators)\//.test(path) && !!GC_ID.getIdentity();
+  const editor = (path==='passport.html' || /(?:^|\/)(?:lessons|simulators)\//.test(path)) && !!GC_ID.getIdentity();
   const opened = epoch;
   let knownPassport = editor && localStorage.getItem(keyOf('passport1'));
   let stale = false;
@@ -522,8 +522,8 @@
       account.appendChild(details);
       action.textContent = 'התנתקות';
       action.onclick = async function () {
-        if (!confirm(data.getItem('gc_passport_pending')
-          ? 'יש שינויים בדרכון שטרם סונכרנו. מומלץ לסנכרן לפני היציאה. להתנתק בכל זאת?'
+        if (!confirm(path==='passport.html' && window.GC_SYNC?.passportPending()
+          ? 'יש שינויים בדרכון שטרם סונכרנו. לנסות לשמור ולהתנתק?'
           : 'להתנתק מהחשבון?')) return;
         action.disabled = true;
         action.textContent = 'מתנתקים…';

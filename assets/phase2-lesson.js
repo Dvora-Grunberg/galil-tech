@@ -97,7 +97,7 @@
     <a href="${R}index.html" class="text-lg font-bold">🌱 גדלים למחר</a>
     <div class="flex gap-4 text-sm">
       <a href="${R}index.html#lessons-section" class="hover:text-lime-300">🌱 שיעורים</a>
-      <a href="${R}wall.html" class="hover:text-lime-300">🛠 קיר</a>
+      <a href="${R}passport.html" class="hover:text-lime-300">📔 דרכון השתיל שלי</a>
       <a href="${R}leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -368,7 +368,7 @@
         <p class="text-lg text-gray-700 mb-4">${s.html || ''}</p>
         <p class="text-2xl font-black text-green-800 mb-6">🌿 <span id="final-lv">0</span> עלים בשיעור הזה</p>
         <div class="flex flex-wrap gap-3 justify-center">
-          <a href="${R}wall.html" class="p2-btn" style="text-decoration:none">📸 לקיר</a>
+          <a href="${R}passport.html" class="p2-btn" style="text-decoration:none">📔 דרכון השתיל שלי</a>
           <a href="${R}index.html#lessons-section" class="p2-btn ghost" style="text-decoration:none">🌱 לדף השיעורים</a>
         </div>
       </div>`);

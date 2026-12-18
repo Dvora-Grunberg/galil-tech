@@ -448,14 +448,14 @@ bz = PWM(Pin(5), freq=1000, duty_u16=32768)  # 50%</pre>
       <label class="text-sm font-bold text-gray-700">AOUT →
         <select id="map-aout" class="w-full mt-1 border-2 rounded-xl p-2"><option value="">בחרו</option><option>3V3</option><option>5V</option><option>GND</option><option>GPIO 6</option></select></label>
     </div>
-    <button onclick="saveMap()" class="mt-4 bg-indigo-600 text-white font-bold px-6 py-3 rounded-2xl hover:bg-indigo-500">💾 שמור לקיר הכיתה</button>
+    <button onclick="saveMap()" class="mt-4 bg-indigo-600 text-white font-bold px-6 py-3 rounded-2xl hover:bg-indigo-500">💾 שמירת המיפוי</button>
     <div id="map-msg" class="hidden mt-3 text-sm"></div>
   </div>
 
   <div class="grid md:grid-cols-2 gap-6 mb-6">
     <div class="bg-white rounded-3xl shadow-lg p-6">
-      <h3 class="text-lg font-black text-slate-800 mb-3">🧱 קיר הכיתה</h3>
-      <div id="wall" class="space-y-1 text-sm text-gray-600"></div>
+      <h3 class="text-lg font-black text-slate-800 mb-3">🔌 המיפוי ששמרתי</h3>
+      <div id="saved-map" class="space-y-1 text-sm text-gray-600"></div>
     </div>
     <div class="bg-white rounded-3xl shadow-lg p-6">
       <h3 class="text-lg font-black text-slate-800 mb-3">⚡ לוח האלקטרונים</h3>
@@ -523,7 +523,7 @@ function earnE(id){
   try{GC.playSound('leaf');}catch(err){}
   const lb=JSON.parse(GC_STORE.getItem('ael55')||'{}');
   lb[sName]=Math.max(lb[sName]||0,totalE());GC_STORE.setItem('ael55',JSON.stringify(lb));
-  if(cur===7)renderWall();
+  if(cur===7)renderSummary();
 }
 function fb(id,ok,msg){
   const el=document.getElementById('fb-'+id);
@@ -540,7 +540,7 @@ function goTo(n){
   document.getElementById('pbar').style.width=((n-1)/(TOTAL-1)*100)+'%';
   document.getElementById('plabel').textContent='שלב '+n+' מתוך '+TOTAL;
   buildDots();window.scrollTo({top:0,behavior:'smooth'});
-  if(n===7)renderWall();
+  if(n===7)renderSummary();
 }
 function buildDots(){
   const c=document.getElementById('dots');c.innerHTML='';
@@ -749,24 +749,23 @@ function projCheck(id,box){
   document.getElementById('proj-lock').classList.toggle('hidden',all);
 }
 
-// ── STEP 7: data, wall, teaser ──
+// ── STEP 7: data, map, teaser ──
 function saveMap(){
   const v=document.getElementById('map-vcc').value,g=document.getElementById('map-gnd').value,a=document.getElementById('map-aout').value;
   const msg=document.getElementById('map-msg');msg.classList.remove('hidden');
   if(!v||!g||!a){msg.className='mt-3 text-sm text-orange-700';msg.textContent='💡 בחרו פין לכל אחד משלושת החוטים.';return;}
-  const rec={name:sName,vcc:v,gnd:g,aout:a,t:Date.now()};
-  let all=JSON.parse(GC_STORE.getItem('cls55')||'[]');
-  all=all.filter(r=>r.name!==sName);all.push(rec);GC_STORE.setItem('cls55',JSON.stringify(all));
   GC.savePassport('map55',{vcc:v,gnd:g,aout:a});
   const ok=v==='3V3'&&g==='GND'&&a==='GPIO 6';
   msg.className='mt-3 text-sm '+(ok?'text-green-700':'text-orange-700');
   msg.textContent=ok?'✅ נשמר! מיפוי מדויק – מוכנים לשיעור 6.':'💾 נשמר. כדאי לבדוק שוב בשלב 5 – משהו כאן לא תואם.';
-  renderWall();
+  renderSummary();
 }
 function esc(s){return String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));}
-function renderWall(){
-  const data=JSON.parse(GC_STORE.getItem('cls55')||'[]');
-  document.getElementById('wall').innerHTML=data.length?data.map(r=>'<div class="bg-slate-50 rounded-lg px-3 py-1">'+esc(r.name)+': <span dir="ltr" class="font-mono">VCC→'+esc(r.vcc)+' · GND→'+esc(r.gnd)+' · AOUT→'+esc(r.aout)+'</span></div>').join(''):'<p class="text-gray-400">עוד אין רישומים במחשב הזה.</p>';
+function renderSummary(){
+  const saved=GC.getPassport('map55');
+  const summary=document.getElementById('saved-map');
+  summary.dir=saved?'ltr':'rtl';
+  summary.textContent=saved?`VCC→${saved.vcc} · GND→${saved.gnd} · AOUT→${saved.aout}`:'עדיין לא שמרתם מיפוי.';
   const lb=JSON.parse(GC_STORE.getItem('ael55')||'{}');
   lb[sName]=Math.max(lb[sName]||0,totalE());GC_STORE.setItem('ael55',JSON.stringify(lb));
   const rows=Object.entries(lb).sort((a,b)=>b[1]-a[1]).slice(0,10);

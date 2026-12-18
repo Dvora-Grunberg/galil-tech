@@ -15,6 +15,7 @@
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
+  <script src="../assets/lesson-passport.js"></script>
   <style>
     *{font-family:'Heebo',sans-serif;box-sizing:border-box;}
     .step-panel{display:none;animation:fadeUp .4s ease;}
@@ -85,7 +86,7 @@
     <div class="flex gap-4 text-sm">
       <a href="../index.html" class="hover:text-lime-300">🏠</a>
       <a href="../index.html#lessons-section" class="hover:text-lime-300">🌱 שיעורים</a>
-      <a href="../wall.html" class="hover:text-lime-300">🛠 קיר</a>
+      <a href="../passport.html" class="hover:text-lime-300">📔 דרכון השתיל שלי</a>
       <a href="../leaves.html" class="hover:text-lime-300">🏆 עלים</a>
     </div>
   </div>
@@ -614,7 +615,7 @@
       </div>
       <div class="mission-card bg-white/10 rounded-xl p-4 flex items-center gap-3" id="m6">
         <div class="text-2xl">📸</div>
-        <div class="flex-1"><p class="font-bold">ו. צלם תמונה של השתיל</p><p class="text-green-300 text-xs">תעלה לקיר אחרי שתחזור</p></div>
+        <div class="flex-1"><p class="font-bold">ו. צלם תמונה של השתיל</p><p class="text-green-300 text-xs">שמרו את התמונה לתיעוד הגדילה</p></div>
         <input type="checkbox" class="w-7 h-7 accent-lime-400" onchange="mc(6)">
       </div>
     </div>
@@ -628,14 +629,14 @@
   </div>
 </div>
 
-<!-- ══ STEP 7: DATA + SOCIAL + SUMMARY ══ -->
+<!-- ══ STEP 7: DATA + SUMMARY ══ -->
 <div class="step-panel" id="step-7">
   <div class="bg-white rounded-3xl shadow-lg p-8 mb-5">
-    <h2 class="text-3xl font-black text-green-900 mb-6">📊 נתונים + קיר הכיתה</h2>
-    <div class="grid md:grid-cols-2 gap-6 mb-8">
+    <h2 class="text-3xl font-black text-green-900 mb-6">📊 מדידת השתיל שלי</h2>
+    <div class="max-w-2xl mx-auto mb-8">
       <div class="space-y-4">
-        <div><label class="block font-bold text-gray-600 mb-1 text-sm">📏 גובה (ס"מ)</label><input type="number" id="dh" class="w-full border-2 border-gray-200 rounded-xl p-4 text-xl" placeholder="12"></div>
-        <div><label class="block font-bold text-gray-600 mb-1 text-sm">🌿 מספר עלים</label><input type="number" id="dn" class="w-full border-2 border-gray-200 rounded-xl p-4 text-xl" placeholder="8"></div>
+        <div><label class="block font-bold text-gray-600 mb-1 text-sm">📏 גובה (ס"מ)</label><input type="number" id="dh" min="0" step="any" class="w-full border-2 border-gray-200 rounded-xl p-4 text-xl" placeholder="12"></div>
+        <div><label class="block font-bold text-gray-600 mb-1 text-sm">🌿 מספר עלים</label><input type="number" id="dn" min="0" step="1" class="w-full border-2 border-gray-200 rounded-xl p-4 text-xl" placeholder="8"></div>
         <div><label class="block font-bold text-gray-600 mb-1 text-sm">🎨 מצב עלים</label>
           <select id="dc" class="w-full border-2 border-gray-200 rounded-xl p-4 text-lg">
             <option value="">בחר...</option>
@@ -646,16 +647,10 @@
           </select>
         </div>
         <div><label class="block font-bold text-gray-600 mb-1 text-sm">💬 תצפית</label><textarea id="do" rows="2" class="w-full border-2 border-gray-200 rounded-xl p-4 resize-none" placeholder="מה שמת לב..."></textarea></div>
-        <button onclick="submitData()" class="w-full bg-green-700 hover:bg-green-600 text-white py-4 rounded-2xl font-bold text-lg">🌿 שלח נתונים!</button>
+        <button onclick="submitData()" class="w-full bg-green-700 hover:bg-green-600 text-white py-4 rounded-2xl font-bold text-lg">🌿 שמירת המדידה בדרכון</button>
         <div id="dfb" class="hidden p-4 rounded-xl text-sm"></div>
       </div>
-      <div>
-        <h3 class="font-bold text-gray-700 text-lg mb-3">🛠 קיר הכיתה</h3>
-        <div id="feed" class="space-y-3 max-h-72 overflow-y-auto mb-3"></div>
-        <a href="../wall.html" class="block text-center border-2 border-green-600 text-green-700 py-3 rounded-2xl font-bold text-sm hover:bg-green-50">לקיר המלא →</a>
-      </div>
     </div>
-    <div class="bg-gray-50 rounded-2xl p-5 mb-6"><h3 class="font-bold mb-3">🏆 לידרבורד</h3><div id="lb"></div></div>
   </div>
 
   <!-- SUMMARY -->
@@ -685,7 +680,7 @@
       <p class="font-bold text-yellow-900">✍️ Teaser: אם הצמח לא מרגיש טוב – <b>איך תדע לפני שרואים בעיניים?</b></p>
     </div>
     <div class="flex gap-4 justify-center">
-      <a href="../wall.html" class="bg-green-700 text-white px-8 py-4 rounded-2xl font-bold">📸 קיר</a>
+      <a href="../passport.html" class="bg-green-700 text-white px-8 py-4 rounded-2xl font-bold">📔 דרכון השתיל שלי</a>
       <a href="../index.html#lessons-section" class="border-2 border-green-700 text-green-700 px-8 py-4 rounded-2xl font-bold">שיעורים</a>
     </div>
   </div>
@@ -699,7 +694,6 @@ let cur=1; const TOTAL=7;
 let lv=parseInt(GC_STORE.getItem('ls5')||'0');
 let ans={}; let aqOk=0; let subOk=0; let mcCnt=0;
 let phWon=false,ecWon=false;
-const sName=GC_STORE.getItem('studentName')||'תלמיד';
 
 // ═══ LEAVES ═══
 function addLv(n){lv+=n;GC_STORE.setItem('ls5',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('fl').textContent='🌿 '+lv;burst();GC._lid=5;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();
@@ -862,45 +856,46 @@ function mc(n){mcCnt++;document.getElementById('m'+n).classList.add('done');addL
 
 // ═══ DATA ═══
 function submitData(){
+  if (!GC.lessonPassport.validNumbers('dh', 'dn')) return;
   const h=document.getElementById('dh').value,n=document.getElementById('dn').value,c=document.getElementById('dc').value;
-  if(!h||!n||!c){alert('מלא את כל השדות');return;}
-  addLv(20);
-  // P3.1: capture current pH+EC slider values alongside height/leaves
-  const phSlider=document.getElementById('ph-sl');const ecSlider=document.getElementById('ec-sl');
-  const phVal=phSlider?(phSlider.value/10).toFixed(1):null;const ecVal=ecSlider?(ecSlider.value/10).toFixed(1):null;
-  const rec={name:sName,height:h,leaves:n,color:c,obs:document.getElementById('do').value,ph:phVal,ec:ecVal,ts:Date.now()};
-  let all=JSON.parse(GC_STORE.getItem('cls5')||'[]');
-  all=all.filter(r=>r.name!==sName);all.push(rec);GC_STORE.setItem('cls5',JSON.stringify(all));
-  // P1.3: also persist to passport1 for cross-lesson data access
-  if(window.GC) GC.pushPassport('measurements',{lesson:5,height:parseInt(h)||0,leaves:parseInt(n)||0,color:c,obs:rec.obs,ts:rec.ts});
-  const map={green:'🟢',light:'🟡',yellow:'🔴',spots:'🟠'};
-  let msg='<p class="font-bold text-green-800 text-lg mb-1">✅ נשמר! +20 עלים 🌿</p>';
-  if(c==='yellow')msg+='<p class="text-red-600">⚠️ עלים צהובים – בדוק pH (5.5–6.5) ו-EC (1.2–2.0).</p>';
-  else if(c==='light')msg+='<p class="text-orange-500">💡 ירוק בהיר – EC כנראה נמוך. הוסף דשן.</p>';
-  else if(c==='spots')msg+='<p class="text-orange-500">🔍 כתמים – הראה למורה.</p>';
-  else msg+='<p class="text-green-600">הצמח נראה בריא! 🌱</p>';
-  const fb=document.getElementById('dfb');fb.classList.remove('hidden');fb.className='p-4 rounded-xl bg-lime-50 border border-lime-300 text-sm';fb.innerHTML=msg;
-  renderFeed();renderLB();
-}
-function renderFeed(){
-  const data=JSON.parse(GC_STORE.getItem('cls5')||'[]');
-  const feed=document.getElementById('feed');
-  if(!data.length){feed.innerHTML='<p class="text-gray-400 text-center py-4 text-sm">עדיין אין נתונים</p>';return;}
-  const map={green:'🟢',light:'🟡',yellow:'🔴',spots:'🟠'};
-  feed.innerHTML=data.slice(-5).reverse().map(r=>`<div class="photo-card bg-gray-50 rounded-xl p-3 border"><p class="font-bold text-sm">${r.name} ${map[r.color]||''}</p><p class="text-xs text-gray-500">${r.height}ס"מ · ${r.leaves} עלים</p>${r.obs?`<p class="text-xs italic text-gray-400">"${r.obs}"</p>`:''}</div>`).join('');
-}
-function renderLB(){
-  const s=JSON.parse(GC_STORE.getItem('alv5')||'{}');
-  s[sName]=Math.max(s[sName]||0,lv);GC_STORE.setItem('alv5',JSON.stringify(s));
-  const sorted=Object.entries(s).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const m=['🥇','🥈','🥉','4.','5.'];
-  document.getElementById('lb').innerHTML=sorted.map(([name,l],i)=>`<div class="flex justify-between py-2 px-3 ${name===sName?'bg-lime-50 rounded-xl font-bold':''}"><span>${m[i]} ${name}</span><span class="text-green-700 font-bold">${l} 🌿</span></div>`).join('');
+  if(!h||!n||!c){alert('מלאו את כל השדות');return;}
+  // The sliders in earlier steps simulate pH and EC, not sensor readings.
+  const award = GC.lessonPassport.saveMeasurement({
+    height:Number(h), leaves:Number(n), color:c, obs:document.getElementById('do').value.trim()
+  });
+  if (award == null) return;
+  if (award) addLv(20);
+  const fb=document.getElementById('dfb');
+  fb.className='mt-4 p-4 rounded-xl bg-lime-50 border border-lime-300 text-sm';
+  fb.textContent = award ? '✅ נשמר! +20 עלים 🌿' : '✅ המדידה עודכנה בדרכון';
+  const advice = {
+    yellow:'⚠️ עלים צהובים – בדקו pH (5.5–6.5) ו-EC (1.2–2.0).',
+    light:'🟠 ירוק בהיר – בדקו את רמת הדשן עם המורה.',
+    spots:'🔍 כתמים – הראו למורה.',
+    green:'הצמח נראה בריא! 🌱'
+  };
+  if (Object.hasOwn(advice,c)) {
+    const note = document.createElement('p');
+    note.textContent = advice[c];
+    fb.appendChild(note);
+  }
 }
 
 // ═══ INIT ═══
 document.getElementById('lc').textContent=lv;
 document.getElementById('fl').textContent='🌿 '+lv;
-buildDots();renderFeed();renderLB();
+buildDots();
+GC.lessonPassport.restore((p, entry) => {
+  const select = document.getElementById('dc');
+  select.querySelector('[data-legacy]')?.remove();
+  const color = String(entry.color ?? '');
+  if (color && !Array.from(select.options).some(option => option.value === color)) {
+    const option = new Option(GC.lessonPassport.colorLabel(color), color);
+    option.dataset.legacy = '1';
+    select.add(option);
+  }
+  return {dh:entry.height, dn:entry.leaves, dc:color, do:entry.obs};
+});
 updatePH(70,true);updateEC(16,true);
 setTimeout(()=>showMascot(1),1200);
 GC._initPlantTwin();

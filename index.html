@@ -35,9 +35,9 @@
 </div>
 
 <!-- NAV -->
-<nav class="bg-green-900 text-white sticky top-0 z-50 shadow-2xl">
+<nav aria-label="ניווט ראשי" class="bg-green-900 text-white sticky top-0 z-50 shadow-2xl">
   <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center gap-3 flex-wrap">
-    <a href="index.html" class="flex items-center gap-2">
+    <a href="index.html" aria-label="גדלים למחר - עמוד הבית" class="home-brand flex items-center gap-2">
       <span class="text-2xl float">🌱</span>
       <div>
         <div class="text-lg font-black leading-tight">גדלים למחר</div>
@@ -46,15 +46,10 @@
     </a>
 
     <!-- student nav -->
-    <div class="student-only flex flex-wrap gap-2 text-sm font-bold items-center">
+    <div class="student-only home-links flex flex-wrap gap-2 text-sm font-bold items-center">
       <a href="#lessons-section" class="hover:text-lime-300">🌱 שיעורים</a>
+      <a href="passport.html" class="hover:text-lime-300">📔 דרכון השתיל שלי</a>
       <a href="#sims-section" class="hover:text-lime-300">🎮 סימולטורים</a>
-      <a href="wall.html" class="hover:text-lime-300">🛠 קיר</a>
-      <a href="leaves.html" class="hover:text-lime-300">🏆 עלים</a>
-      <a href="shop.html" class="hover:text-lime-300">🛒 חנות</a>
-      <a href="cross-school.html" class="hover:text-lime-300">🌍 בין-בית-ספרי</a>
-      <a href="gallery.html" class="hover:text-lime-300">🖼 גלריה</a>
-      <button onclick="switchToTeacher()" class="bg-yellow-500 hover:bg-yellow-400 text-green-900 px-4 py-2 rounded-xl">👨‍🏫 מורים</button>
     </div>
 
     <!-- teacher nav -->
@@ -75,28 +70,34 @@
     <div class="absolute bottom-24 left-12 text-7xl float" style="animation-delay:.9s">🍅</div>
     <div class="absolute top-1/3 left-1/3 text-6xl float" style="animation-delay:1.5s">💧</div>
   </div>
-  <div class="max-w-5xl mx-auto text-center px-6 py-24">
+  <div class="home-intro max-w-5xl mx-auto text-center px-6 py-24">
     <!-- student hero -->
     <div class="student-only fi">
       <div class="inline-block bg-lime-400/20 border border-lime-400/40 text-lime-300 text-sm font-bold px-5 py-2 rounded-full mb-6">🇮🇱 גליל-טק · מונא – חלל לשינוי · תשפ"ז</div>
       <h1 class="text-6xl md:text-8xl font-black mb-6 leading-tight">חקלאי<br><span class="text-lime-400">העתיד</span> 🔥</h1>
       <p class="text-2xl text-green-100 mb-8 max-w-2xl mx-auto">אנחנו מגדלים יזמים, מדענים וחקלאים מהגליל המערבי לעולם</p>
-      <div class="bg-green-900/60 inline-block rounded-3xl px-10 py-5 mb-8 backdrop-blur">
-        <div class="text-green-300 text-sm mb-1">🌿 עלים שלי</div>
-        <div class="text-5xl font-black text-lime-400" id="hero-lv">0</div>
-        <div class="text-green-300 text-xs mt-1" id="hero-lvl">רמה: 🌱 זרע</div>
-      </div>
-      <div class="flex flex-wrap justify-center gap-4">
+      <div class="home-actions flex flex-wrap justify-center gap-4">
         <a id="hero-next-cta" href="#lessons-section" class="card bg-lime-500 hover:bg-lime-400 text-green-900 px-10 py-5 rounded-3xl text-xl font-black shadow-xl">🚀 לשיעורים</a>
         <a id="hero-class-cta" href="#lessons-section" class="hidden card bg-white text-green-900 px-8 py-5 rounded-3xl text-lg font-black shadow-xl">עם הכיתה</a>
-        <a href="#sims-section" class="card border-2 border-white/40 bg-white/10 text-white px-8 py-5 rounded-3xl text-lg font-bold">🎮 סימולטורים</a>
+        <a href="passport.html" class="card bg-white border-2 border-white text-green-900 px-8 py-5 rounded-3xl text-lg font-bold shadow-lg">📔 עדכון דרכון השתיל שלי</a>
+      </div>
+      <div class="home-progress bg-green-900/60 inline-block rounded-3xl px-10 py-5 mt-8 backdrop-blur">
+        <a href="leaves.html" class="home-leaves block">
+          <div class="text-green-300 text-sm mb-1">🌿 עלים שלי</div>
+          <div class="text-5xl font-black text-lime-400" id="hero-lv">0</div>
+          <div class="text-green-300 text-xs mt-1" id="hero-lvl">רמה: 🌱 זרע</div>
+        </a>
+        <div class="mt-4 text-green-100 text-sm">
+          <label class="block" for="home-meter" id="home-count">ההתקדמות שלי</label>
+          <progress class="text-lime-400 mt-1" id="home-meter" value="0" max="17"></progress>
+        </div>
       </div>
     </div>
 
     <!-- teacher hero -->
     <div class="teacher-only fi">
       <div class="inline-block bg-yellow-400/20 border border-yellow-400/40 text-yellow-300 text-sm font-bold px-5 py-2 rounded-full mb-6">👨‍🏫 מרכז מדריכים · גדלים למחר תשפ"ז</div>
-      <h1 class="text-5xl md:text-6xl font-black mb-4">מרכז הוראה 📋</h1>
+      <h1 id="teacher-title" tabindex="-1" class="text-5xl md:text-6xl font-black mb-4">מרכז הוראה 📋</h1>
       <p class="text-xl text-green-200 mb-8">מערכי שיעור · סימולטורים · כלים · נתוני כיתה</p>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-2xl mx-auto mb-8">
         <div class="bg-white/10 rounded-2xl p-4 text-center"><div class="text-3xl font-black text-lime-400">7</div><div class="text-xs text-green-300">שיעורים מוכנים</div></div>
@@ -109,13 +110,28 @@
   </div>
 </section>
 
+<section class="student-only home-summary home-activities max-w-5xl mx-auto px-6 pt-10" aria-labelledby="activities-title">
+  <h2 id="activities-title" class="text-3xl font-black text-green-900 mb-6 text-center">אתגרים ופעילויות משותפות</h2>
+  <div class="grid md:grid-cols-2 gap-6">
+    <a href="cross-school.html" class="card bg-white rounded-2xl p-6 shadow text-center border">
+      <div class="text-4xl mb-2">🌍</div>
+      <h3 class="font-black mb-1">אתגר בין בתי ספר</h3>
+      <p class="text-sm text-gray-500">מי גידל את השתיל הגבוה ביותר?</p>
+    </a>
+    <a href="gallery.html" class="card bg-white rounded-2xl p-6 shadow text-center border">
+      <div class="text-4xl mb-2">🖼</div>
+      <h3 class="font-black mb-1">גלריית הפרויקטים</h3>
+      <p class="text-sm text-gray-500">פרויקטי הגמר של כל בתי הספר</p>
+    </a>
+  </div>
+</section>
+
 <!-- LESSONS SECTION -->
 <section id="lessons-section" class="max-w-6xl mx-auto px-6 py-16">
 
   <!-- student view -->
   <div class="student-only">
     <h2 class="text-4xl font-black text-green-900 mb-3 text-center">🌱 השיעורים שלנו</h2>
-    <p class="text-center text-gray-500 mb-10">לחץ על שיעור מוכן כדי להתחיל</p>
     <div class="grid md:grid-cols-4 gap-4 mb-8">
       <!-- phase labels -->
       <div class="md:col-span-4 flex gap-3 flex-wrap">
@@ -358,17 +374,9 @@
 <section id="tools-section" class="teacher-only max-w-5xl mx-auto px-6 py-14">
   <h2 class="text-3xl font-black text-gray-900 mb-8 text-center">🔧 כלים למדריך</h2>
   <div class="grid md:grid-cols-3 gap-6">
-    <a href="wall.html" class="card bg-white rounded-2xl p-6 shadow text-center border">
-      <div class="text-4xl mb-2">🛠</div><h3 class="font-black mb-1">קיר הכיתה</h3>
-      <p class="text-sm text-gray-500">תמונות שתילים ולייקים</p>
-    </a>
     <a href="leaves.html" class="card bg-white rounded-2xl p-6 shadow text-center border">
       <div class="text-4xl mb-2">🏆</div><h3 class="font-black mb-1">לוח עלים</h3>
       <p class="text-sm text-gray-500">לידרבורד כיתתי בין קבוצות</p>
-    </a>
-    <a href="shop.html" class="card bg-white rounded-2xl p-6 shadow text-center border">
-      <div class="text-4xl mb-2">🛒</div><h3 class="font-black mb-1">חנות העלים</h3>
-      <p class="text-sm text-gray-500">קטלוג בהמתנה למילוי</p>
     </a>
     <a href="teacher-dashboard.html" class="card bg-white rounded-2xl p-6 shadow text-center border border-blue-200 bg-blue-50">
       <div class="text-4xl mb-2">📊</div><h3 class="font-black mb-1">לוח בקרה מורה</h3>
@@ -383,7 +391,7 @@
       <p class="text-sm text-gray-500">אתגר "מי הצמיח הכי גבוה"</p>
     </a>
     <a href="gallery.html" class="card bg-white rounded-2xl p-6 shadow text-center border">
-      <div class="text-4xl mb-2">🖼</div><h3 class="font-black mb-1">גלריית אבטיפוסים</h3>
+      <div class="text-4xl mb-2">🖼</div><h3 class="font-black mb-1">גלריית הפרויקטים</h3>
       <p class="text-sm text-gray-500">תוצרי כל בתי הספר + הצבעה</p>
     </a>
     <a href="teacher-class.html" class="card bg-white rounded-2xl p-6 shadow text-center border">
@@ -431,11 +439,13 @@
   <p class="font-black text-white mb-1">🌱 גדלים למחר – גליל-טק</p>
   <p>תכנית אגרו-טק · מונא – חלל לשינוי · תשפ"ז</p>
   <p class="mt-1 text-green-600 text-xs">© כל הזכויות שמורות</p>
+  <button type="button" onclick="switchToTeacher()" class="student-only home-staff font-bold mt-4 bg-yellow-500 hover:bg-yellow-400 text-green-900 px-4 py-2 rounded-xl">👨‍🏫 כניסה לצוות ההוראה</button>
 </footer>
 
 <script>
 // ── MODE ──
 let teacherMode=false;
+if(GC_ID.staff()) document.querySelector('.home-staff').textContent='👨‍🏫 חזרה למרכז ההוראה';
 // כפתור "מורים": הכניסה היא בסיסמת המדריך/ה האישית (נבדקת בשרת) בלוח הבקרה
 // (teacher-dashboard.html). מי שעוד לא נכנס/ה מועבר/ת לשם; אחרי כניסה - מצב מורה כאן נפתח
 // בלי סיסמה נוספת (GC_SYNC.teacherLoggedIn). הנתונים עצמם מוגנים בשרת (teacher_token).
@@ -448,6 +458,10 @@ function switchToTeacher(){
 
   document.getElementById('body').className='bg-gray-50 mode-teacher';
   teacherMode=true;sessionStorage.setItem('teacher','1'); GC_ID.refreshAccount();
+  if(document.readyState!=='loading'){
+    document.getElementById('teacher-title').focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
   if(window.GC_ID){
     const t=GC_ID.ensureTeacherIdentity();
     const tag=document.getElementById('teacher-school-tag');
@@ -588,10 +602,15 @@ function renderStudentLessons(){
       ${el?'':'<a href="lessons/lesson-05-5.html" class="text-xs text-indigo-500 underline mt-1">🚀 רוצים עוד? הגרסה המורחבת</a>'}
     </div>`);
   }
+  // The optional 5.5 card does not add a lesson to the main progress total.
+  const meter=document.getElementById('home-meter');
+  meter.max=LESSONS.length;
+  meter.value=doneCount;
+  document.getElementById('home-count').textContent=`הושלמו ${doneCount} מתוך ${LESSONS.length} שיעורים`;
   const note=document.getElementById('lessons-progress-note');
   const continuing=plan.next && lessonStarted(plan.next,p);
-  if(note) note.textContent = doneCount>0 ? `הושלמו ${doneCount} מתוך 17 שיעורים` :
-    plan.next ? `לחצו על שיעור ${plan.next} כדי ${continuing?'להמשיך':'להתחיל'}` : '';
+  if(note) note.textContent = plan.next ? `לחצו על שיעור ${plan.next} כדי ${continuing?'להמשיך':'להתחיל'}` :
+    doneCount===LESSONS.length ? 'כל הכבוד! השלמתם את כל השיעורים' : 'אפשר לחזור לשיעורים שכבר השלמתם';
   const cta=document.getElementById('hero-next-cta');
   const classCta=document.getElementById('hero-class-cta');
   if(classCta){
@@ -605,7 +624,7 @@ function renderStudentLessons(){
       cta.href=lessonHref(plan.next);
       cta.textContent='🚀 '+(continuing?'להמשיך בשיעור ':'להתחיל בשיעור ')+plan.next;
     }
-    else { cta.href='#lessons-section'; cta.textContent = doneCount>=17 ? '🏆 כל השיעורים הושלמו!' : waitingForTeacher() ? '⏳ ממתינים למורה' : '✅ כל הכבוד! השיעור הבא בקרוב'; }
+    else { cta.href='#lessons-section'; cta.textContent = doneCount===LESSONS.length ? '🏆 כל השיעורים הושלמו!' : waitingForTeacher() ? '⏳ ממתינים למורה' : '✅ כל הכבוד! השיעור הבא בקרוב'; }
   }
 }
 renderStudentLessons();
