@@ -42,7 +42,7 @@
 
       <div class="bg-white rounded-3xl shadow-2xl p-8">
         <h2 class="text-2xl font-black mb-1">🏫 סיכום לפי בית ספר</h2>
-        <p class="text-gray-500 text-sm mb-6">השתיל הגבוה ביותר שנמדד בכל בית ספר.</p>
+        <p class="text-gray-500 text-sm mb-6">השתיל הגבוה ביותר שנמדד בכל בית ספר. שם בית הספר ושמות השתילים מוצגים בכינויים.</p>
         <div id="schools-list" class="space-y-2"></div>
       </div>
     </div>
@@ -54,7 +54,7 @@
     }
     function esc(s){ return String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c])); }
 
-    function renderHeights(rows){
+    function renderHeights(rows,schools){
       const list=document.getElementById('heights-list');
       const empty=document.getElementById('heights-empty');
       if(!rows.length){ list.innerHTML=''; empty.classList.remove('hidden'); return; }
@@ -65,20 +65,15 @@
           <div class="flex items-center gap-3">
             <span class="text-xl w-8 text-center">${medals[i]||(i+1)}</span>
             <div>
-              <span class="font-bold">${esc(r.name)||'תלמיד/ה'}</span>
-              <span class="text-xs text-gray-400 mr-2">🏫 ${esc(r.school_id)||'—'} · ${esc(r.class_id)||'—'}</span>
+              <span class="font-bold">${esc(r.alias)||'שתיל'}</span>
+
             </div>
           </div>
           <span class="text-xl font-black text-green-700">${r.height} ס"מ</span>
         </div>`).join('');
 
       // סיכום לפי בית ספר - השיא של כל בית ספר
-      const bySchool={};
-      rows.forEach(r=>{
-        const key=r.school_id||'לא ידוע';
-        if(!bySchool[key] || r.height>bySchool[key]) bySchool[key]=r.height;
-      });
-      const sortedSchools=Object.entries(bySchool).sort((a,b)=>b[1]-a[1]);
+      const sortedSchools=schools.map(item=>[item.alias,Number(item.height)]);
       document.getElementById('schools-list').innerHTML = sortedSchools.length
         ? sortedSchools.map(([school,h])=>`
           <div class="flex justify-between items-center bg-lime-50 rounded-xl px-4 py-3">
@@ -95,7 +90,7 @@
         return;
       }
       const resp = await GC_SYNC.pullHeights();
-      renderHeights((resp && resp.ok && resp.rows) ? resp.rows : []);
+      renderHeights(resp.ok ? resp.rows : [],resp.schools||[]);
     }
     init();
   </script>

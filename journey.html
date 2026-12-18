@@ -7,9 +7,9 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/core.css">
+  <script src="assets/identity.js"></script>
   <script src="assets/core.js"></script>
   <script src="assets/points.config.js"></script>
-  <script src="assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="data/sheets-config.js"></script>
   <script src="assets/sheets-sync.js"></script>
@@ -79,8 +79,8 @@ const levels = (window.GC && GC.LEVELS) || [
 
 function getLeavesEarned() {
   let total = 0;
-  for (let i = 1; i <= 17; i++) total += parseInt(localStorage.getItem('ls' + i) || '0');
-  total += parseInt(localStorage.getItem('ls55') || '0');
+  for (let i = 1; i <= 17; i++) total += parseInt(GC_STORE.getItem('ls' + i) || '0');
+  total += parseInt(GC_STORE.getItem('ls55') || '0');
   return total;
 }
 
@@ -131,7 +131,7 @@ function render() {
   const barsEl = document.getElementById('lesson-bars');
   barsEl.innerHTML = '';
   for (let i = 1; i <= 17; i++) {
-    const n = parseInt(localStorage.getItem('ls' + i) || '0');
+    const n = parseInt(GC_STORE.getItem('ls' + i) || '0');
     const maxN = (window.GC && GC.LESSON_MAX && GC.LESSON_MAX[i]) || 65;
     const pct = Math.min(100, Math.round((n / maxN) * 100));
     const div = document.createElement('div');

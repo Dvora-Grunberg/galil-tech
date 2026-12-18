@@ -60,7 +60,7 @@ GC.LESSON_TARGET = {
 (function () {
   Object.keys(GC.LESSON_MAX).forEach(function (n) {
     const key = 'ls' + n, cap = GC.LESSON_MAX[n];
-    const cur = parseInt(localStorage.getItem(key) || '0', 10);
-    if (cur > cap) localStorage.setItem(key, cap);
+    const cur = parseInt(GC_STORE.getItem(key) || '0', 10);
+    if (cur > cap) GC_STORE.setItem(key, cap);
   });
 })();

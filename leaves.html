@@ -64,12 +64,12 @@
     // leaves_earned = סכום כל ה-ls{N} (מצטבר, קובע רמה, לעולם לא יורד)
     function getLeavesEarned(){
       let total=0;
-      for(let i=1;i<=17;i++){ total+=parseInt(localStorage.getItem('ls'+i)||'0'); } total+=parseInt(localStorage.getItem('ls55')||'0');
+      for(let i=1;i<=17;i++){ total+=parseInt(GC_STORE.getItem('ls'+i)||'0'); } total+=parseInt(GC_STORE.getItem('ls55')||'0');
       return total;
     }
     // leaves_balance = leaves_earned - leaves_spent (יורד בקנייה בחנות, לא משפיע על הרמה)
     function getLeavesBalance(){
-      const spent=parseInt(localStorage.getItem('leaves_spent')||'0');
+      const spent=parseInt(GC_STORE.getItem('leaves_spent')||'0');
       return Math.max(0, getLeavesEarned()-spent);
     }
 
@@ -103,10 +103,10 @@
       return !!(window.GC_SYNC && window.SHEETS_CONFIG && window.SHEETS_CONFIG.enabled);
     }
     function getGroups(){
-      return JSON.parse(localStorage.getItem('groupLeaderboard')||'[]');
+      return JSON.parse(GC_STORE.getItem('groupLeaderboard')||'[]');
     }
     function saveGroups(groups){
-      localStorage.setItem('groupLeaderboard', JSON.stringify(groups));
+      GC_STORE.setItem('groupLeaderboard', JSON.stringify(groups));
     }
     function renderGroupsList(groups){
       const sorted=groups.slice().sort((a,b)=>b.leaves-a.leaves);
@@ -120,7 +120,7 @@
         <div class="bg-white rounded-2xl shadow p-5 flex justify-between items-center">
           <div class="flex items-center gap-3">
             <span class="text-2xl">${medals[i]||'🌿'}</span>
-            <span class="text-lg font-bold">${g.name}</span>
+            <span class="text-lg font-bold">${String(g.name).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span>
           </div>
           <span class="text-2xl font-black text-green-600">${g.leaves} 🌿</span>
         </div>`).join('');
@@ -139,7 +139,8 @@
       const add=parseInt(document.getElementById('group-add-leaves').value||'0');
       if(!name || !add){ alert('הזינו שם קבוצה וכמות עלים'); return; }
       if(syncEnabled()){
-        await GC_SYNC.pushGroup(name, add);
+        const result=await GC_SYNC.pushGroup(name, add);
+        if (!result.ok) { alert('לעדכון קבוצה יש להיכנס לחשבון תלמידים ולבדוק את החיבור.'); return; }
       } else {
         const groups=getGroups();
         const existing=groups.find(g=>g.name===name);

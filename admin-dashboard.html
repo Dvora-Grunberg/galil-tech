@@ -6,6 +6,7 @@
   <title>ממשק מנהל/ת מגמה - גדלים למחר</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <script src="assets/identity.js"></script>
   <script src="data/sheets-config.js"></script>
   <script src="assets/sheets-sync.js"></script>
 </head>
@@ -101,16 +102,16 @@
     function showDash(){
       document.getElementById('gate').classList.add('hidden');
       document.getElementById('dash').classList.remove('hidden');
+      document.getElementById('pw').value=''; GC_ID.refreshAccount();
       loadAll();
     }
-    // כניסה בשרת; רק role=coordinator. נשמר כמו כניסת מדריך/ה (gc_teacher_session, הטאב הנוכחי).
+    // כניסה בשרת; רק role=coordinator. נשמר כמו כניסת מדריך/ה (gc_v2_staff, הטאב הנוכחי).
     async function tryLogin(){
       const err=document.getElementById('gate-err'), btn=document.getElementById('login-btn');
       err.classList.add('hidden'); btn.disabled=true; btn.textContent='בודק...';
-      let resp=await GC_SYNC.teacherLogin(document.getElementById('pw').value, false);
+      let resp=await GC_SYNC.teacherLogin(document.getElementById('pw').value, false,false,'coordinator');
       btn.disabled=false; btn.textContent='כניסה';
       if(resp && resp.ok && resp.teacher.role==='coordinator'){ showDash(); return; }
-      if(resp && resp.ok){ GC_SYNC.teacherLogout(); resp={ok:false,error:'not_coordinator'}; }
       err.textContent = resp && resp.error==='not_coordinator' ? 'הסיסמה הזו לא של רכז/ת המגמה' : GC_SYNC.teacherLoginErrorText(resp);
       err.classList.remove('hidden');
     }
@@ -186,9 +187,9 @@
         <div class="flex justify-between items-center bg-gray-50 rounded-xl px-4 py-3">
           <div>
             <span class="font-bold">${esc(r.title)}</span>
-            <span class="text-xs text-gray-400 mr-2">🏫 ${esc(r.school_id)} · ${esc(r.class_id)} · 👍 ${esc(r.votes)}</span>
+            <span class="text-xs text-gray-400 mr-2">👍 ${esc(r.votes)}</span>
           </div>
-          <button onclick="delGallery('${esc(r.id)}')" class="text-red-600 hover:text-red-800 text-sm font-bold">🗑 הסר</button>
+          <button data-item="${esc(r.id)}" onclick="delGallery(this.dataset.item)" class="text-red-600 hover:text-red-800 text-sm font-bold">🗑 הסר</button>
         </div>`).join('');
     }
 

@@ -8,8 +8,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
-  <script src="../assets/core.js"></script>
   <script src="../assets/identity.js"></script>
+  <script src="../assets/core.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -521,8 +521,8 @@ function earnE(id){
     b.textContent='⚡';document.body.appendChild(b);setTimeout(()=>b.remove(),950);
   }
   try{GC.playSound('leaf');}catch(err){}
-  const lb=JSON.parse(localStorage.getItem('ael55')||'{}');
-  lb[sName]=Math.max(lb[sName]||0,totalE());localStorage.setItem('ael55',JSON.stringify(lb));
+  const lb=JSON.parse(GC_STORE.getItem('ael55')||'{}');
+  lb[sName]=Math.max(lb[sName]||0,totalE());GC_STORE.setItem('ael55',JSON.stringify(lb));
   if(cur===7)renderWall();
 }
 function fb(id,ok,msg){
@@ -755,8 +755,8 @@ function saveMap(){
   const msg=document.getElementById('map-msg');msg.classList.remove('hidden');
   if(!v||!g||!a){msg.className='mt-3 text-sm text-orange-700';msg.textContent='💡 בחרו פין לכל אחד משלושת החוטים.';return;}
   const rec={name:sName,vcc:v,gnd:g,aout:a,t:Date.now()};
-  let all=JSON.parse(localStorage.getItem('cls55')||'[]');
-  all=all.filter(r=>r.name!==sName);all.push(rec);localStorage.setItem('cls55',JSON.stringify(all));
+  let all=JSON.parse(GC_STORE.getItem('cls55')||'[]');
+  all=all.filter(r=>r.name!==sName);all.push(rec);GC_STORE.setItem('cls55',JSON.stringify(all));
   GC.savePassport('map55',{vcc:v,gnd:g,aout:a});
   const ok=v==='3V3'&&g==='GND'&&a==='GPIO 6';
   msg.className='mt-3 text-sm '+(ok?'text-green-700':'text-orange-700');
@@ -765,10 +765,10 @@ function saveMap(){
 }
 function esc(s){return String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));}
 function renderWall(){
-  const data=JSON.parse(localStorage.getItem('cls55')||'[]');
+  const data=JSON.parse(GC_STORE.getItem('cls55')||'[]');
   document.getElementById('wall').innerHTML=data.length?data.map(r=>'<div class="bg-slate-50 rounded-lg px-3 py-1">'+esc(r.name)+': <span dir="ltr" class="font-mono">VCC→'+esc(r.vcc)+' · GND→'+esc(r.gnd)+' · AOUT→'+esc(r.aout)+'</span></div>').join(''):'<p class="text-gray-400">עוד אין רישומים במחשב הזה.</p>';
-  const lb=JSON.parse(localStorage.getItem('ael55')||'{}');
-  lb[sName]=Math.max(lb[sName]||0,totalE());localStorage.setItem('ael55',JSON.stringify(lb));
+  const lb=JSON.parse(GC_STORE.getItem('ael55')||'{}');
+  lb[sName]=Math.max(lb[sName]||0,totalE());GC_STORE.setItem('ael55',JSON.stringify(lb));
   const rows=Object.entries(lb).sort((a,b)=>b[1]-a[1]).slice(0,10);
   document.getElementById('board').innerHTML=rows.map((r,i)=>'<div class="flex justify-between bg-slate-50 rounded-lg px-3 py-1"><span>'+(i+1)+'. '+esc(r[0])+'</span><span class="font-black text-yellow-700">⚡ '+r[1]+'</span></div>').join('');
 }

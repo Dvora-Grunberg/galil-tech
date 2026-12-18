@@ -7,10 +7,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -210,13 +210,13 @@
 
 </div>
 <script>
-const STEPS=6;let cur=1,lv=parseInt(localStorage.getItem('ls16')||'0'),maxReached=1;
+const STEPS=6;let cur=1,lv=parseInt(GC_STORE.getItem('ls16')||'0'),maxReached=1;
 let draftSaved=false,feedbackSaved=false,entry16Saved=false;
 
 function goTo(n){if(n<1||n>STEPS)return;document.getElementById('step-'+cur).classList.remove('active');cur=n;if(cur>maxReached)maxReached=cur;document.getElementById('step-'+cur).classList.add('active');renderDots();updateHeader();window.scrollTo({top:0,behavior:'smooth'});updateMascot(cur);}
 function updateHeader(){document.getElementById('plabel').textContent='שלב '+cur+' מתוך '+STEPS;document.getElementById('pbar').style.width=Math.round((cur/STEPS)*100)+'%';}
 function renderDots(){document.querySelectorAll('.step-dot').forEach((d,i)=>{d.className='step-dot'+(i+1<cur?' done':'')+(i+1===cur?' current':'');});}
-function addLv(n){lv+=n;localStorage.setItem('ls16',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=16;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();const _synced=parseInt(localStorage.getItem('ls16')||'0');if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}}
+function addLv(n){lv+=n;GC_STORE.setItem('ls16',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=16;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();const _synced=parseInt(GC_STORE.getItem('ls16')||'0');if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}}
 function leafBurst(n){for(let i=0;i<Math.min(n,8);i++){const el=document.createElement('div');el.className='leaf-burst';el.textContent='🌿';el.style.left=(20+Math.random()*60)+'vw';el.style.top=(15+Math.random()*50)+'vh';el.style.setProperty('--tx',(Math.random()*120-60)+'px');el.style.setProperty('--ty',(-80-Math.random()*80)+'px');document.body.appendChild(el);setTimeout(()=>el.remove(),950);}}
 function ansQ(el,correct,qid){
   const c=document.getElementById(qid);if(!c||c.dataset.done)return;c.dataset.done='1';c.querySelectorAll('.quiz-opt').forEach(o=>o.style.pointerEvents='none');el.classList.add(correct?'correct':'wrong');if(!correct){const r=c.querySelector('[data-correct="true"]');if(r)r.classList.add('correct');}
@@ -250,17 +250,17 @@ function startPitchTimer(){
 function saveDraft(){
   if(draftSaved)return;const p1=document.getElementById('pitch-problem').value.trim(),s1=document.getElementById('pitch-solution').value.trim();
   if(!p1||!s1){mascotSay('מלאו לפחות בעיה ופתרון!','✍️');return;}draftSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson16Pitch={problem:p1,solution:s1,demo:document.getElementById('pitch-demo').value.trim(),close:document.getElementById('pitch-close').value.trim()};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson16Pitch={problem:p1,solution:s1,demo:document.getElementById('pitch-demo').value.trim(),close:document.getElementById('pitch-close').value.trim()};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('draft-saved').classList.remove('hidden');addLv(15);document.getElementById('btn3').classList.remove('hidden');mascotSay('טיוטה נשמרה! עכשיו תרגלו','✍️');
 }
 function saveFeedback(){
   if(feedbackSaved)return;const t=document.getElementById('audience-feedback').value.trim();if(!t)return;feedbackSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson16Feedback=t;localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson16Feedback=t;GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('feedback-saved').classList.remove('hidden');addLv(20);document.getElementById('btn4').classList.remove('hidden');mascotSay('משוב = מתנה! תשפרו לתערוכה','🗳️');
 }
 function saveEntry16(){
   if(entry16Saved)return;const obs=document.getElementById('p16-obs').value.trim();if(!obs)return;entry16Saved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson16={obs,date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson16={obs,date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('p16-saved').classList.remove('hidden');addLv(10);document.getElementById('btn5').classList.remove('hidden');
 }
 const mascotLines={1:'4 טכניקות מסירה — פשוט, ברור, משכנע',2:'מבנה פיץ׳ = מפה ל-3 דקות',3:'כותבים את הפיץ׳ שלכם',4:'קהל בוחר! תרגלו + שמעו משוב',5:'דרכון + אל תשכחו את השתיל',6:'שיעור 16 הסתיים! מחכה התערוכה ⭐'};
@@ -269,7 +269,7 @@ function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=docume
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(localStorage.getItem('passport1')||'{}');
+  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
     if(p.lesson16Pitch){document.getElementById('pitch-problem').value=p.lesson16Pitch.problem||'';document.getElementById('pitch-solution').value=p.lesson16Pitch.solution||'';document.getElementById('pitch-demo').value=p.lesson16Pitch.demo||'';document.getElementById('pitch-close').value=p.lesson16Pitch.close||'';draftSaved=true;document.getElementById('btn3').classList.remove('hidden');}
     if(p.lesson16Feedback){document.getElementById('audience-feedback').value=p.lesson16Feedback;feedbackSaved=true;document.getElementById('btn4').classList.remove('hidden');}
     if(p.lesson16){document.getElementById('p16-obs').value=p.lesson16.obs||'';entry16Saved=true;document.getElementById('btn5').classList.remove('hidden');}

@@ -8,10 +8,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת עם החטיבה (במכוון - כדי שכניסה/תשובות/עלים יעבדו אותו דבר). אין elementary/assets. -->
   <link rel="stylesheet" href="../../assets/core.css">
+  <script src="../../assets/identity.js"></script>
   <script src="../../assets/core.js"></script>
   <script src="../../assets/points.config.js"></script>
   <script src="../../data/roster.js"></script>
-  <script src="../../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../../data/sheets-config.js"></script>
   <script src="../../assets/sheets-sync.js"></script>
@@ -705,7 +705,7 @@ function savePassport() {
   if (why)     GC.savePassport('why', why);
   if (curious) GC.savePassport('curious', curious);
   GC.savePassport('date1', new Date().toLocaleDateString('he-IL'));
-  if (name)    localStorage.setItem('studentName', name);
+  if (name)    GC_STORE.setItem('studentName', name);
   passportSaved = true;
   document.getElementById('passport-saved').classList.remove('hidden');
   GC.showBtn('btn5');
@@ -806,7 +806,7 @@ function init() {
 // ── TUTORIAL (פעם אחת, id l01e) ──
 // ממתין ל-load ולסגירת מודל הזהות (#gc-id-modal) - כמו בשיעור 1 של החטיבה.
 function maybeStartTutorial() {
-  if (localStorage.getItem('gc_tutorial_l01e')) return;
+  if (GC_STORE.getItem('gc_tutorial_l01e')) return;
   function ready() {
     if (document.getElementById('gc-id-modal')) { setTimeout(ready, 300); return; }
     GC.Tutorial.start('l01e', [

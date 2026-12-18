@@ -7,10 +7,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -243,13 +243,13 @@ const STEPS=6,hallData=[
   {q:'שאלנו AI: "כמה מים צורכת חסה בהידרופוניקה?" הוא ענה: "כ-6 ליטר לקילו לעומת 60 בשדה".',correct:true,label:'נכון (למדנו זאת בשיעור 2)'},
   {q:'שאלנו AI: "מה עושה ה-EC meter?" הוא ענה: "מודד את רמת החמצן המומס במים".',correct:false,label:'הזיה! EC = מוליכות חשמלית = ריכוז מינרלים/דשן. חמצן = מד DO נפרד'}
 ];
-let cur=1,lv=parseInt(localStorage.getItem('ls12')||'0'),maxReached=1;
+let cur=1,lv=parseInt(GC_STORE.getItem('ls12')||'0'),maxReached=1;
 let hallDone=0,aiSaved=false,entry12Saved=false;
 
 function goTo(n){if(n<1||n>STEPS)return;document.getElementById('step-'+cur).classList.remove('active');cur=n;if(cur>maxReached)maxReached=cur;document.getElementById('step-'+cur).classList.add('active');renderDots();updateHeader();window.scrollTo({top:0,behavior:'smooth'});updateMascot(cur);}
 function updateHeader(){document.getElementById('plabel').textContent='שלב '+cur+' מתוך '+STEPS;document.getElementById('pbar').style.width=Math.round((cur/STEPS)*100)+'%';}
 function renderDots(){document.querySelectorAll('.step-dot').forEach((d,i)=>{d.className='step-dot'+(i+1<cur?' done':'')+(i+1===cur?' current':'');});}
-function addLv(n){lv+=n;localStorage.setItem('ls12',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=12;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();lv=parseInt(localStorage.getItem('ls12')||'0');document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}
+function addLv(n){lv+=n;GC_STORE.setItem('ls12',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=12;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();lv=parseInt(GC_STORE.getItem('ls12')||'0');document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}
 function leafBurst(n){for(let i=0;i<Math.min(n,8);i++){const el=document.createElement('div');el.className='leaf-burst';el.textContent='🌿';el.style.left=(20+Math.random()*60)+'vw';el.style.top=(15+Math.random()*50)+'vh';el.style.setProperty('--tx',(Math.random()*120-60)+'px');el.style.setProperty('--ty',(-80-Math.random()*80)+'px');document.body.appendChild(el);setTimeout(()=>el.remove(),950);}}
 function ansQ(el,correct,qid){
   const c=document.getElementById(qid);if(!c||c.dataset.done)return;c.dataset.done='1';c.querySelectorAll('.quiz-opt').forEach(o=>o.style.pointerEvents='none');el.classList.add(correct?'correct':'wrong');if(!correct){const r=c.querySelector('[data-correct="true"]');if(r)r.classList.add('correct');}
@@ -287,12 +287,12 @@ function hallAns(i,isCorrect,el){
 function saveAIwork(){
   if(aiSaved)return;const q=document.getElementById('ai-question').value.trim(),a=document.getElementById('ai-answer').value.trim();
   if(!q||!a){mascotSay('מלאו שאלה ותשובה!','💬');return;}aiSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson12AI={q,a,compare:document.getElementById('ai-compare').value.trim(),date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson12AI={q,a,compare:document.getElementById('ai-compare').value.trim(),date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('ai-saved').classList.remove('hidden');addLv(20);document.getElementById('btn4').classList.remove('hidden');mascotSay('שאל + השווה = שימוש נכון ב-AI','💬');
 }
 function saveEntry12(){
   if(entry12Saved)return;const obs=document.getElementById('p12-obs').value.trim();if(!obs)return;entry12Saved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson12={obs,date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson12={obs,date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('p12-saved').classList.remove('hidden');addLv(10);document.getElementById('btn5').classList.remove('hidden');
 }
 const mascotLines={1:'AI = כלי חזק עם גבולות ברורים',2:'תפוס את ההזיה! AI יכול לטעות בביטחון',3:'Beewise+AI = סינרגיה טכנולוגית',4:'שאל את ה-AI על הפרויקט שלכם',5:'הנחיה + השוואה לתצפית','6':'שיעור 12 הסתיים! פאזה 4 מתחילה ⭐'};
@@ -301,7 +301,7 @@ function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=docume
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   buildHall();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(localStorage.getItem('passport1')||'{}');if(p.lesson12){document.getElementById('p12-obs').value=p.lesson12.obs||'';entry12Saved=true;document.getElementById('btn5').classList.remove('hidden');}if(p.lesson12AI){document.getElementById('ai-question').value=p.lesson12AI.q||'';document.getElementById('ai-answer').value=p.lesson12AI.a||'';document.getElementById('ai-compare').value=p.lesson12AI.compare||'';aiSaved=true;document.getElementById('ai-saved').classList.remove('hidden');document.getElementById('btn4').classList.remove('hidden');}}catch(e){}
+  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');if(p.lesson12){document.getElementById('p12-obs').value=p.lesson12.obs||'';entry12Saved=true;document.getElementById('btn5').classList.remove('hidden');}if(p.lesson12AI){document.getElementById('ai-question').value=p.lesson12AI.q||'';document.getElementById('ai-answer').value=p.lesson12AI.a||'';document.getElementById('ai-compare').value=p.lesson12AI.compare||'';aiSaved=true;document.getElementById('ai-saved').classList.remove('hidden');document.getElementById('btn4').classList.remove('hidden');}}catch(e){}
   mascotSay(mascotLines[1],'🌱');
 }
 init();

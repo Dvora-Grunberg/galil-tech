@@ -7,10 +7,10 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/core.css">
+  <script src="assets/identity.js"></script>
   <script src="assets/core.js"></script>
   <script src="assets/points.config.js"></script>
   <script src="data/roster.js"></script>
-  <script src="assets/identity.js"></script>
   <script src="data/sheets-config.js"></script>
   <script src="assets/teacher-panel.js"></script>
   <script src="assets/sheets-sync.js"></script>
@@ -43,7 +43,7 @@
         <input id="pw-remember" type="checkbox" class="w-4 h-4">
         זכור במחשב הזה (14 יום)
       </label>
-      <p class="text-xs text-gray-400 mb-3">במחשב של תלמיד/ה - לצאת בסוף השיעור (🍎 ← יציאה ממצב מורה).</p>
+      <p class="text-xs text-gray-400 mb-3">במחשב של תלמיד/ה - לצאת בסוף השיעור (התנתקות בסרגל העליון).</p>
       <button id="login-btn" type="submit" class="w-full bg-green-700 hover:bg-green-800 text-white rounded-xl p-3 font-bold">כניסה</button>
     </form>
     <p id="pw-err" role="alert" class="hidden text-red-600 text-sm mt-3"></p>
@@ -69,7 +69,6 @@
       <span id="drive-links" class="flex gap-2 flex-wrap"></span>
       <a href="index.html?teacher=1" class="bg-yellow-500 hover:bg-yellow-400 text-green-900 px-3 py-2 rounded-xl text-sm font-bold">📚 מערכי מורה</a>
       <button onclick="window.print()" class="bg-white/20 text-white px-3 py-2 rounded-xl text-sm font-bold hover:bg-white/30">🖨️ הדפסה</button>
-      <button id="logout-btn" onclick="if(confirm('לצאת ממצב מורה במחשב הזה?'))GC_TPANEL.logout()" class="bg-red-600 text-white px-3 py-2 rounded-xl text-sm font-bold hover:bg-red-500">🚪 יציאה</button>
     </div>
   </div>
 </nav>
@@ -180,6 +179,7 @@ function syncEnabled() { return !!(window.GC_SYNC && window.SHEETS_CONFIG && win
 
 async function tryLogin() {
   const btn = document.getElementById('login-btn');
+  if (btn.disabled) return;
   const err = document.getElementById('pw-err');
   err.classList.add('hidden');
   btn.disabled = true; btn.textContent = 'בודק...';
@@ -194,10 +194,13 @@ async function tryLogin() {
 let teacherClasses = [];
 let session = null;
 function enterPage(s) {
+  document.getElementById('pw').value='';
+  if (GC_ID.teacherReturn()) return;
   session = s;
   teacherClasses = s.classes;
   document.getElementById('pw-gate').classList.add('hidden');
   document.getElementById('page').classList.remove('hidden');
+  GC_ID.refreshAccount();
   document.getElementById('teacher-label').textContent = s.label;
   document.getElementById('sync-off').classList.toggle('hidden', syncEnabled());
   renderDriveLinks();
@@ -208,7 +211,7 @@ function enterPage(s) {
   if (i !== -1) openClass(i);
   maybeStartTeacherTutorial();
   // אחרי שההדרכה הראשונה כבר נעשתה (לא שתי הדרכות בבת אחת); הכפתור הצף נבנה ב-DOMContentLoaded
-  setTimeout(() => { if (localStorage.getItem('gc_tutorial_teacher_v2')) maybeStartPanelTutorial(); }, 600);
+  setTimeout(() => { if (GC_STORE.getItem('gc_tutorial_teacher_v2')) maybeStartPanelTutorial(); }, 600);
 }
 // יציאה (מהכפתור למעלה או מהפאנל הצף) → חזרה לשער הכניסה
 document.addEventListener('gc-teacher-logout', () => { location.href = 'teacher-dashboard.html'; });
@@ -234,7 +237,7 @@ function renderDriveLinks() {
 // ── TUTORIAL (רק אחרי כניסה מוצלחת, רק פעם אחת) ─────────────────────────────
 function maybeStartTeacherTutorial() {
   if (!window.GC || !GC.Tutorial) return;
-  if (localStorage.getItem('gc_tutorial_teacher_v2')) return;
+  if (GC_STORE.getItem('gc_tutorial_teacher_v2')) return;
   setTimeout(() => {
     const steps = [
       { target: '#cards', emoji: '🏫', wait: 'next',
@@ -242,7 +245,7 @@ function maybeStartTeacherTutorial() {
     ];
     if (document.querySelector('#drive-links a')) steps.push({ target: '#drive-links', emoji: '📂', wait: 'next',
       text: 'מכאן נכנסים לתיקיית מערכי השיעור בדרייב.' });
-    steps.push({ target: '#logout-btn', emoji: '🚪', wait: 'next',
+    steps.push({ target: '#gc-account-control', emoji: '🚪', wait: 'next',
       text: 'במחשב של תלמיד/ה - לצאת כאן בסוף השיעור.' });
     GC.Tutorial.start('teacher_v2', steps);
   }, 400);
@@ -250,11 +253,11 @@ function maybeStartTeacherTutorial() {
 // פאנל ניהול כיתה - הדרכה קצרה נפרדת, גם למי שכבר עבר/ה את ההדרכה הראשונה
 function maybeStartPanelTutorial() {
   if (!window.GC || !GC.Tutorial || !document.getElementById('gc-tp-fab')) return;
-  if (localStorage.getItem('gc_tutorial_teacher_panel')) return;
+  if (GC_STORE.getItem('gc_tutorial_teacher_panel')) return;
   GC.Tutorial.start('teacher_panel', [
     { target: '#gc-tp-fab', emoji: '🍎', wait: 'next',
       text: 'ניהול כיתה: שינוי שם, זוגות ופתיחת שיעור - מכל דף באתר, גם ממחשב של תלמיד/ה.' },
-    { target: '#logout-btn', emoji: '🚪', wait: 'next',
+    { target: '#gc-account-control', emoji: '🚪', wait: 'next',
       text: 'סימנת "זכור במחשב הזה"? במחשב של תלמיד/ה - לצאת כאן בסוף השיעור.' },
   ]);
 }
@@ -505,7 +508,7 @@ document.getElementById('class-table-wrap').addEventListener('click', e => {
 });
 
 // ── הוספה / הסרה של תלמידים ─────────────────────────────────────────────────
-// הוספה: השרת יוצר שורה עם קוד פנוי; התלמיד/ה נכנס/ת עם «יש לי כבר קוד».
+// הוספה: השרת יוצר שורה עם קוד פנוי; הכניסה בשם הפרטי ובקוד.
 // הסרה: השורה נשארת בגיליון (removed=1) ורק מוסתרת - אפשר לבטל מיד.
 function rosterMsg(html) {
   const m = document.getElementById('roster-msg');
@@ -521,9 +524,9 @@ async function addStudent() {
   if (classRows.some(r => String(r.student_name || '').trim() === name) &&
     !confirm('כבר יש בכיתה תלמיד/ה בשם "' + name + '". להוסיף בכל זאת?')) return;
   rosterMsg('מוסיף/ה...');
-  const resp = await GC_SYNC.addStudent(c.schoolName, c.classId, name);
+  const resp = await GC_SYNC.addStudent(c.schoolName, c.classId, name, c.track);
   if (!resp || !resp.ok) { rosterMsg(''); alert(unlockErrorText(resp).replace('הפתיחה נכשלה', 'ההוספה נכשלה')); return; }
-  rosterMsg(`✅ <b>${esc(name)}</b> נוסף/ה. הקוד: <b class="ltr-num text-lg">${esc(resp.code)}</b> - בכניסה הראשונה בוחרים בית ספר וכיתה, ואז «🔑 יש לי כבר קוד».`);
+  rosterMsg(`✅ <b>${esc(name)}</b> נוסף/ה. הקוד: <b class="ltr-num text-lg">${esc(resp.code)}</b> - נכנסים עם השם הפרטי והקוד. אין צורך להירשם שוב.`);
   loadClass();
   loadOverview(true);
 }

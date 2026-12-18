@@ -1,30 +1,8 @@
-/*
-  גדלים למחר — Apps Script Backend (שלב 9ד, MASTER-WORKFLOW.md)
-  מקבל POST מהאתר (assets/sheets-sync.js) ושומר/מעדכן שורה בגיליון "students",
-  לפי הסכמה שאושרה בעצירה 9ב (docs/data-schema.md).
-
-  הוראות פריסה (חד-פעמי, ע"י בעל/ת חשבון Google — לא ניתן לביצוע מ-Claude Code):
-  1. sheets.google.com → גיליון חדש וריק.
-  2. תפריט Extensions → Apps Script.
-  3. מחקו את התוכן שכבר שם, הדביקו את כל הקובץ הזה במקומו.
-  4. שנו את SHARED_SECRET למחרוזת פרטית משלכם (למטה).
-  5. Deploy → New deployment → Type: "Web app".
-     Execute as: Me. Who has access: Anyone.
-  6. לחצו Deploy, אשרו הרשאות לחשבון ה-Google שלכם.
-  7. העתיקו את ה-Web app URL שמתקבל בסוף.
-  8. שלחו את ה-URL + את המחרוזת שבחרתם ל-SHARED_SECRET — הם יוכנסו ל-data/sheets-config.js באתר.
-
-  אם צריך לעדכן את הקוד בעתיד: ערכו כאן ב-Apps Script, ואז Deploy → Manage deployments →
-  ערכו את הפריסה הקיימת ל-"New version" (לא ליצור פריסה חדשה — זה ישנה את ה-URL).
-
-  אימות מדריכים בשרת (חוק יסוד 4) - הוראות מעבר מלאות: docs/teacher-auth-migration.md.
-  הסודות נשמרים ב-Project Settings → Script Properties, לא בקובץ הזה (הוא בריפו ציבורי):
-    SHARED_SECRET        - ה-token של האתר (זהה ל-data/sheets-config.js)
-    TOKEN_SECRET         - נוצר אוטומטית ע"י setupAuth()
-    LEGACY_TEACHER_AUTH  - '1' = פעולות מורה בלי כניסה עדיין עובדות (תקופת מעבר) | '0' = סגור
-*/
-
-const SHARED_SECRET = 'CHANGE_ME_2026'; // ברירת מחדל בלבד - הערך האמיתי ב-Script Properties
+// Account service for the course. Set up a private, independent test spreadsheet
+// and Apps Script project first. See docs/teacher-auth-migration.md.
+// SHARED_SECRET is visible to clients and grants no access to personal records.
+// Run setupAuth() once. Keep TOKEN_SECRET in Script Properties only. Do not
+// import credentials or student data into a development instance.
 const SHEET_NAME = 'students';
 const FIELDS = [
   'track', 'school_id', 'class_id', 'group_name', 'student_name', 'code',
@@ -38,7 +16,7 @@ const FIELDS = [
   'last_seen',
   // '1' = המדריך/ה הסיר/ה את התלמיד/ה מהכיתה (remove_student). השורה נשארת בגיליון (אפשר לבטל),
   // רק לא מוצגת בלוח הבקרה. מכשיר התלמיד/ה לא משנה את השדה הזה.
-  'removed',
+  'removed', 'registration_key',
 ];
 const KEY_FIELDS = ['track', 'school_id', 'class_id', 'code']; // מזהה ייחודי לשורה (upsert)
 
@@ -57,7 +35,7 @@ const GALLERY_FIELDS = ['id', 'school_id', 'class_id', 'group_name', 'title', 'i
 // ובקצב ההתקדמות של הכיתה הספציפית הזו. notes_json = בלוק JSON אחד {"1":"...", "5":"..."}
 // (כמו passport1 אצל תלמידים) - לא 17 עמודות נפרדות.
 const TEACHERS_SHEET_NAME = 'teachers';
-const TEACHERS_FIELDS = ['school_id', 'class_id', 'teacher_name', 'code', 'notes_json', 'last_updated'];
+const TEACHERS_FIELDS = ['school_id', 'class_id', 'teacher_name', 'code', 'notes_json', 'last_updated', 'teacher_id'];
 const TEACHERS_KEY_FIELDS = ['school_id', 'class_id', 'code'];
 
 // פתיחת שיעור לכיתה שלמה ע"י המדריך/ה (teacher-dashboard.html) - שורה אחת לכל school+class.
@@ -78,7 +56,7 @@ const CLASS_META_KEY_FIELDS = ['school_id', 'class_id'];
 
 // הצד-לקוח בודק את הרשימה הזו (type=features) לפני ששולח פעולת מדריך/ה -
 // כדי שפריסה ישנה (שלא מכירה את הסוגים האלה) לא תיפול ל-upsert של תלמיד ותיצור שורת זבל.
-const FEATURES = ['class_unlock', 'student_unlock', 'rename_student', 'set_group_name', 'class_meta',
+const FEATURES = ['accounts_v2', 'class_unlock', 'student_unlock', 'rename_student', 'set_group_name', 'class_meta',
   'teacher_auth', 'teacher_overview', 'last_seen', 'gallery_delete', 'class_side_unlock',
   'class_lock', 'add_student', 'remove_student'];
 
@@ -94,9 +72,7 @@ const TOKEN_TTL_REMEMBER_MS = 14 * 24 * 3600 * 1000; // "זכור במחשב ה�
 const HASH_ROUNDS = 100;
 
 function _props() { return PropertiesService.getScriptProperties(); }
-function _sharedSecret() { return _props().getProperty('SHARED_SECRET') || SHARED_SECRET; }
-// ברירת מחדל = פתוח (תקופת מעבר). נסגר רק כשהרכז/ת מגדיר/ה במפורש '0'.
-function _legacyOn() { return _props().getProperty('LEGACY_TEACHER_AUTH') !== '0'; }
+function _sharedSecret() { return _props().getProperty('SHARED_SECRET'); }
 function _authSheet() { return _getSheet(AUTH_SHEET_NAME, AUTH_FIELDS); }
 function _isActive(r) { return !/^(0|false|no|לא)$/i.test(String(r.active).trim()); }
 
@@ -141,7 +117,8 @@ function _teacherFromToken(token) {
   const secret = _tokenSecret(false);
   if (!secret || _sign(parts.slice(0, 3).join('.'), secret) !== parts[3]) return { error: 'auth_invalid' };
   if (Number(parts[1]) < Date.now()) return { error: 'auth_expired' };
-  const row = _rowsAsObjects(_authSheet()).find((r) => String(r.teacher_id) === parts[0]);
+  const matches = _rowsAsObjects(_authSheet()).filter(r => String(r.teacher_id) === parts[0]);
+  const row = matches.length === 1 && parts[0] ? matches[0] : null;
   // שורה שבוטלה או סיסמה שהוחלפה = כאילו פג תוקף (הלקוח מבקש כניסה מחדש)
   if (!row || !_isActive(row) || String(row.pw_hash).slice(0, 10) !== parts[2]) return { error: 'auth_expired' };
   return { teacher: _publicTeacher(row) };
@@ -155,11 +132,10 @@ function _canAccess(t, school, classId) {
 }
 
 // בדיקת הרשאה לפעולת מדריך/ה. מחזיר null = מותר, אחרת אובייקט שגיאה להחזרה ללקוח.
-// בלי teacher_token: מותר רק בתקופת המעבר (LEGACY_TEACHER_AUTH != '0') - כך לקוח ישן לא נשבר.
 // opts: coordinatorOnly | allowGeneral (סיסמה כללית מותרת, בכל כיתה).
 function _guard(req, school, classId, opts) {
   opts = opts || {};
-  if (!req.teacher_token) return _legacyOn() ? null : { ok: false, error: 'auth_required' };
+  if (!req.teacher_token) return { ok: false, error: 'auth_required' };
   const r = _teacherFromToken(req.teacher_token);
   if (r.error) return { ok: false, error: r.error };
   const t = r.teacher;
@@ -182,6 +158,10 @@ function _login(body) {
     return { ok: false, error: 'bad_password' };
   }
   const row = rows[i];
+  if (!_text(row.teacher_id) || String(row.teacher_id).includes('.') ||
+      rows.some((r,j) => j!==i && String(r.teacher_id)===String(row.teacher_id))) {
+    return {ok:false,error:'bad_password'};
+  }
   const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
   if (headers.indexOf('last_login') !== -1) sh.getRange(i + 2, headers.indexOf('last_login') + 1).setValue(new Date().toISOString());
   const tk = _makeToken(row, body.remember ? TOKEN_TTL_REMEMBER_MS : TOKEN_TTL_MS);
@@ -222,30 +202,11 @@ function applyPendingPasswords() {
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
 }
 
-// הרצה חד-פעמית (שלב א במעבר): יוצר TOKEN_SECRET, משאיר את תקופת המעבר פתוחה, ומזין את
-// המדריכים הקיימים עם הסיסמאות הנוכחיות שלהם (כבר גלויות בהיסטוריית הריפו - מוחלפות בשלב ד,
-// ואז הרשימה הזו נמחקת מהקוד). שורה שכבר קיימת לא נדרסת.
+// Provision teachers in the private sheet. Never seed passwords from public source.
 function setupAuth() {
-  if (!_props().getProperty('SHARED_SECRET')) throw new Error('קודם להגדיר SHARED_SECRET ב-Script Properties (ראו docs/teacher-auth-migration.md)');
+  if (!_props().getProperty('SHARED_SECRET')) throw new Error('Set SHARED_SECRET in Script Properties');
   _tokenSecret(true);
-  if (_props().getProperty('LEGACY_TEACHER_AUTH') === null) _props().setProperty('LEGACY_TEACHER_AUTH', '1');
-  const S = (names) => JSON.stringify(names.map((n) => ({ school: n, class: '*' })));
-  const seed = [
-    ['osher', 'אושר', 'teacher', S(['חט"ב מנור איילון']), 'osher2026'],
-    ['maayan', 'מעין', 'teacher', S(['חט"ב שלומי', 'יסודי שלומי · הרב מימון', 'יסודי שלומי · בן צבי', 'יסודי גוונים']), 'maayan2026'],
-    ['shimon', 'שמעון', 'teacher', S(['יסודי נטעים', 'יסודי רגבה', 'חט"ב אופק']), 'shimon2026'],
-    ['dvora', 'דבורה', 'teacher', S(['יסודי מעיינות', 'יסודי מעונה']), 'dvora2026'],
-    ['coordinator', 'רכז/ת מגמה', 'coordinator', '"*"', 'galil2026'],
-    ['admin', 'מנהל/ת (admin-dashboard)', 'coordinator', '"*"', 'galil2026admin'],
-    ['general', 'סיסמת מורה כללית', 'general', '[]', 'moradaat2026'],
-  ];
-  const sh = _authSheet();
-  const existing = _rowsAsObjects(sh).map((r) => String(r.teacher_id));
-  seed.forEach((s) => {
-    if (existing.indexOf(s[0]) !== -1) return;
-    const row = AUTH_FIELDS.map((f) => ({ teacher_id: s[0], name: s[1], role: s[2], classes_json: s[3], active: '1', new_password: s[4] }[f] || ''));
-    sh.appendRow(row);
-  });
+  _authSheet();
   applyPendingPasswords();
 }
 
@@ -373,11 +334,175 @@ function _json(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// Student access is checked inside the script lock. A browser never receives
+// the other people who happen to have the same four-digit code.
+function _text(v) { return String(v == null ? '' : v).normalize('NFC').trim().replace(/\s+/g, ' '); }
+function _name(v) { return _text(v).toLowerCase(); }
+function _field(v) { return typeof v === 'string' && !!_text(v) && v.length <= 120 && !/^[=+\-@]/.test(_text(v)); }
+function _accountKey(r) { return JSON.stringify(KEY_FIELDS.map(k => String(r[k] || ''))); }
+function _mac(scope, value) { return _sign(JSON.stringify([scope, value]), _tokenSecret(true)); }
+function _accountToken(r, exp) { return _mac('student', [_accountKey(r), String(exp)]); }
+function _studentFor(b) {
+  const exp = Number(b.exp);
+  if (!Number.isSafeInteger(exp) || exp <= Date.now() || b.student_token !== _accountToken(b, exp)) return null;
+  const matches = _rowsAsObjects(_sheet()).filter(r => _accountKey(r) === _accountKey(b));
+  return matches.length === 1 && String(matches[0].removed)!=='1' ? matches[0] : null;
+}
+function _revision(r) {
+  return _mac('progress', [String(r.passport1 || '{}'), String(r.achievements || '{}')]);
+}
+function _studentView(r) {
+  const row = {};
+  FIELDS.forEach(k => { if (k!=='registration_key') row[k] = r[k]; });
+  return row;
+}
+function _studentResult(r, login) {
+  const info = _classUnlockInfo(r.school_id, r.class_id);
+  const row = _studentView(r);
+  row.unlocked_through = _effectiveUnlock(r.unlocked_through, info);
+  row.class_side_quests = info.side;
+  row.class_closed_from = info.closed;
+  const result = {ok:true, row, revision:_revision(row)};
+  if (login) {
+    result.exp = Date.now() + TOKEN_TTL_MS;
+    result.student_token = _accountToken(row, result.exp);
+  }
+  return result;
+}
+function _studentEntry(b) {
+  const sh = _sheet();
+  const first = _text(b.first), last = _text(b.last);
+  const bad = {ok:false, error:'invalid_login'};
+  if (!_field(first)) return bad;
+  const rows = _rowsAsObjects(sh);
+  if (b.type === 'student_register') {
+    if (!_field(last) || !_field(b.school_id) || !_field(b.class_id) ||
+        !['middle','elementary'].includes(b.track) || !/^[a-f0-9]{32}$/.test(b.request_id)) return bad;
+    // Same submission retried after a lost response must not create a second student.
+    const request = _mac('registration', [b.request_id, first, last, b.school_id, b.class_id, b.track]);
+    const previous = rows.find(r => r.registration_key === request);
+    if (previous) return String(previous.removed) === '1' ? bad : _studentResult(previous,true);
+    const used = new Set(rows.filter(r => String(r.school_id) === b.school_id &&
+      String(r.class_id) === b.class_id).map(r => String(r.code)));
+    let code = '';
+    for (let i = 0; i < 128 && !code; i++) {
+      const value = String(1000 + parseInt(Utilities.getUuid().slice(0,8),16) % 9000);
+      if (!used.has(value)) code = value;
+    }
+    if (!code) return {ok:false,error:'no_free_code'};
+    const now = new Date().toISOString();
+    const row = {track:b.track, school_id:b.school_id, class_id:b.class_id, code,
+      student_name:first+' '+last, registration_key:request, last_seen:now, last_updated:now,
+      unlocked_through:1, passport1:'{}', achievements:'{}'};
+    sh.appendRow(_headersOf(sh).map(k => row[k] === undefined ? '' : row[k]));
+    return _studentResult(row,true);
+  }
+  if (!/^[0-9]{4}$/.test(String(b.code))) return bad;
+  const cache = CacheService.getScriptCache();
+  const bucket = 'student-auth-' + _mac('failures',_name(first));
+  const failures = Number(cache.get(bucket) || 0);
+  if (failures >= 12) return {ok:false,error:'too_many_attempts'};
+  const candidates = rows.filter(r => {
+    const saved = _name(r.student_name);
+    return String(r.removed) !== '1' && String(r.code) === String(b.code) &&
+      (saved === _name(first) || saved.startsWith(_name(first)+' ')) &&
+      (!b.school_id || String(r.school_id) === b.school_id) &&
+      (!b.class_id || String(r.class_id) === b.class_id);
+  });
+  if (!candidates.length) { cache.put(bucket,String(failures+1),300); return bad; }
+  if (candidates.length > 1) return {ok:false,error:b.class_id ? 'ask_teacher' : 'choose_class'};
+  const r = candidates[0];
+  if (rows.some(x => x!==r && _accountKey(x)===_accountKey(r))) return {ok:false,error:'ask_teacher'};
+  const at = rows.indexOf(r)+2, headers = _headersOf(sh);
+  function update(k,v) { sh.getRange(at,headers.indexOf(k)+1).setValue(v); r[k]=v; }
+  if (!_text(r.student_name).includes(' ') && String(r.name_by_teacher) !== '1') {
+    if (!_field(last)) return {ok:false,error:'complete_name'};
+    update('student_name',_text(r.student_name)+' '+last);
+  }
+  update('last_seen',new Date().toISOString());
+  cache.remove(bucket);
+  return _studentResult(r,true);
+}
+
+// Per-account gallery ballots. Only counts and public content leave the script.
+function _ballots() { return _getSheet('gallery_votes',['item','voter']); }
+function _galleryPublic() {
+  return _rowsAsObjects(_gallerySheet()).map(r => ({
+    id:String(r.id), title:String(r.title || ''), description:String(r.description || ''),
+    image_url:/^https:\/\//i.test(String(r.image_url)) ? r.image_url : '', votes:Number(r.votes)||0
+  })).sort((a,b) => b.votes-a.votes);
+}
+function _heightBoard() {
+  const best = new Map(), rows = [];
+  for (const r of _rowsAsObjects(_sheet())) {
+    const height = _maxHeightFromPassport(r.passport1);
+    if (!(height > 0) || String(r.removed) === '1') continue;
+    const school = String(r.school_id);
+    best.set(school, Math.max(best.get(school)||0, height));
+    rows.push({height, alias:'שתיל ' + _mac('plant',_accountKey(r)).slice(0,5)});
+  }
+  const schools = Array.from(best, ([school,height]) => ({
+    alias:'בית ספר ' + _mac('school',school).slice(0,4), height
+  })).sort((a,b) => b.height-a.height);
+  return {ok:true, rows:rows.sort((a,b) => b.height-a.height).slice(0,50), schools};
+}
+
+function _privateNotes(b) {
+  const auth = _teacherFromToken(b.teacher_token);
+  if (auth.error) return {ok:false,error:auth.error};
+  const t = auth.teacher;
+  const denied = {ok:false,error:'forbidden'};
+  if (!['teacher','coordinator'].includes(t.role)) return denied;
+  if (b.type === 'guide_note') {
+    if (!/^(?:el_|elb_)?t\d{1,2}(?:_5b?)?notes$/.test(b.guide)) return denied;
+    const fields = ['teacher_id','guide','note'];
+    const sh = _getSheet('guide_notes',fields);
+    const key = {teacher_id:t.id,guide:b.guide};
+    const r = _rowsAsObjects(sh).find(x => String(x.teacher_id)===t.id && x.guide===b.guide);
+    if (b.note === undefined) return {ok:true,note:r ? JSON.parse(r.note || '""') : ''};
+    if (typeof b.note !== 'string' || b.note.length > 10000) return {ok:false,error:'note_length'};
+    const note = JSON.stringify(b.note);
+    _upsert(sh,fields,['teacher_id','guide'],key,headers => headers.map(k => k==='note'?note:key[k]));
+    return {ok:true};
+  }
+  if (!_field(b.school_id) || !_field(b.class_id) || !_canAccess(t,b.school_id,b.class_id)) return denied;
+  const sh = _teachersSheet();
+  const rows = _rowsAsObjects(sh).filter(r => String(r.school_id)===b.school_id && String(r.class_id)===b.class_id);
+  if (b.type === 'teacher_create') {
+    let code = '';
+    for (let i=0; i<128 && !code; i++) {
+      const n = String(1000 + parseInt(Utilities.getUuid().slice(0,8),16)%9000);
+      if (!rows.some(r => String(r.code)===n)) code=n;
+    }
+    if (!code) return {ok:false,error:'no_free_code'};
+    const r = {teacher_id:t.id,teacher_name:t.name,school_id:b.school_id,class_id:b.class_id,code,notes_json:'{}',last_updated:new Date().toISOString()};
+    sh.appendRow(_headersOf(sh).map(k => r[k] === undefined ? '' : r[k]));
+    return {ok:true,code,notes_json:'{}'};
+  }
+  // Never let a name supplied by the browser claim an unowned notebook.
+  // A coordinator can bind a legacy row to a verified teacher_id in the sheet.
+  const matches = rows.filter(x => String(x.code)===String(b.code));
+  const r = matches.length===1 ? matches[0] : null;
+  if (!r || !/^\d{4}$/.test(String(b.code)) || !r.teacher_id || String(r.teacher_id)!==t.id) return denied;
+  if (b.type === 'teacher_save') {
+    const data=JSON.parse(b.notes_json);
+    if (!data || Array.isArray(data) || typeof data!=='object' || String(b.notes_json).length>48000) return denied;
+    r.notes_json=JSON.stringify(data);
+    r.last_updated=new Date().toISOString();
+
+    _upsert(sh,TEACHERS_FIELDS,TEACHERS_KEY_FIELDS,r,headers=>headers.map(k=>r[k]));
+  }
+  return {ok:true,code:String(r.code),notes_json:r.notes_json||'{}'};
+}
+
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  // הגנה: קריאה (לא רק כתיבה) דורשת ?token= תואם — בלי זה, כל מי שיש לו את ה-URL
-  // (ציבורי מטבעו, כי הצד-לקוח חייב אותו) יכול לקרוא את נתוני כל התלמידים בלי הרשאה.
-  if (p.token !== _sharedSecret()) {
+  if (!['features','class_meta','heights','gallery'].includes(p.type)) return _json({ok:false,error:'auth_required'});
+  return _read(p);
+}
+function _read(p) {
+  // Public client identifier only. Each private action also checks a signed token.
+  if (!p.token || p.token !== _sharedSecret()) {
     return _json({ ok: false, error: 'unauthorized' });
   }
 
@@ -386,20 +511,14 @@ function doGet(e) {
   }
 
   if (p.type === 'class_meta') {
-    let rows = _rowsAsObjects(_classMetaSheet());
+    let rows = _rowsAsObjects(_classMetaSheet()).map(r=>({
+      school_id:r.school_id, class_id:r.class_id, display_name:r.display_name
+    }));
     if (p.school) rows = rows.filter((r) => String(r.school_id) === p.school);
     return _json({ ok: true, rows: rows });
   }
 
-  if (p.type === 'groups') {
-    let rows = _rowsAsObjects(_groupsSheet());
-    if (p.school) rows = rows.filter((r) => String(r.school_id) === p.school);
-    if (p.class) rows = rows.filter((r) => String(r.class_id) === p.class);
-    return _json({ ok: true, rows: rows });
-  }
-
-  // כל תלמידי כיתה אחת - למדריך/ה של הכיתה בלבד (teacher_token, _guard). בתקופת המעבר גם
-  // בלי token (לקוח ישן). מחזיר גם את הפתיחה הכיתתית ושם התצוגה - הדשבורד לא צריך dump מלא.
+  // כל תלמידי כיתה אחת - למדריך/ה של הכיתה בלבד (teacher_token, _guard).  מחזיר גם את הפתיחה הכיתתית ושם התצוגה - הדשבורד לא צריך dump מלא.
   if (p.type === 'class_progress') {
     if (!p.school || !p.class) return _json({ ok: false, error: 'school and class parameters required' });
     const denied = _guard(p, p.school, p.class);
@@ -407,7 +526,7 @@ function doGet(e) {
     const info = _classUnlockInfo(p.school, p.class);
     const rows = _rowsAsObjects(_sheet()).filter((r) =>
       String(r.school_id) === p.school && String(r.class_id) === p.class && String(r.removed) !== '1')
-      .map((r) => Object.assign({}, r, { unlocked_through: _effectiveUnlock(r.unlocked_through, info) }));
+      .map((r) => Object.assign(_studentView(r), { unlocked_through: _effectiveUnlock(r.unlocked_through, info) }));
     const meta = _rowsAsObjects(_classMetaSheet()).find((r) =>
       String(r.school_id) === p.school && String(r.class_id) === p.class);
     return _json({ ok: true, rows: rows, class_unlocked_through: info.n, display_name: (meta && meta.display_name) || '',
@@ -447,63 +566,19 @@ function doGet(e) {
     return _json({ ok: true, classes: out });
   }
 
-  // הערות המורה לשיעורים, לצירוף מורה+כיתה ספציפי - דורש code (כמו pullMine של תלמיד/ה),
-  // כדי שלא כל מי שמנחש school+class יראה את ההערות האישיות של מורה אחר/ת באותה כיתה.
-  if (p.type === 'teacher_notes') {
-    if (!p.code) return _json({ ok: false, error: 'code parameter required' });
-    let rows = _rowsAsObjects(_teachersSheet()).filter((r) => String(r.code) === p.code);
-    if (p.school) rows = rows.filter((r) => String(r.school_id) === p.school);
-    if (p.class) rows = rows.filter((r) => String(r.class_id) === p.class);
-    return _json({ ok: true, rows: rows });
-  }
-
-  // לוח "מי הצמיח הכי גבוה" בין-בית-ספרי (שלב 9ו) - מטבעו גלוי לכולם (כל בתי הספר),
-  // ולכן מחזיר רק שדות מצומצמים (לא code, לא passport1 מלא, לא הישגים) - לא dump מלא.
-  if (p.type === 'heights') {
-    const rows = _rowsAsObjects(_sheet())
-      .map((r) => ({
-        track: r.track, school_id: r.school_id, class_id: r.class_id,
-        name: r.student_name, height: _maxHeightFromPassport(r.passport1),
-      }))
-      .filter((r) => r.height > 0)
-      .sort((a, b) => b.height - a.height)
-      .slice(0, 50);
-    return _json({ ok: true, rows: rows });
-  }
-
-  // גלריית אבטיפוסים (שלב 9ו) - גלויה לכולם, בלי הגנת code (אין בה מידע אישי רגיש).
-  if (p.type === 'gallery') {
-    const rows = _rowsAsObjects(_gallerySheet()).sort((a, b) => Number(b.votes) - Number(a.votes));
-    return _json({ ok: true, rows: rows });
-  }
+  if (p.type === 'heights') return _json(_heightBoard());
+  if (p.type === 'gallery') return _json({ok:true, rows:_galleryPublic()});
 
   // dump מלא של כל התלמידים בכל בתי הספר/המסלולים - לרכז/ת המגמה בלבד (teacher_token עם
-  // role=coordinator). בתקופת המעבר גם בלי token, כדי ש-admin-dashboard ישן לא יישבר.
+  // role=coordinator).
   if (p.type === 'admin_students') {
     const denied = _guard(p, '', '', { coordinatorOnly: true });
     if (denied) return _json(denied);
-    return _json({ ok: true, rows: _rowsAsObjects(_sheet()), groups: _rowsAsObjects(_groupsSheet()), teachers: _rowsAsObjects(_teachersSheet()), class_unlocks: _rowsAsObjects(_classUnlocksSheet()), class_meta: _rowsAsObjects(_classMetaSheet()) });
+    return _json({ ok: true, rows: _rowsAsObjects(_sheet()).map(_studentView), groups: _rowsAsObjects(_groupsSheet()), teachers: _rowsAsObjects(_teachersSheet()).map(r => ({school_id:r.school_id,class_id:r.class_id,teacher_name:r.teacher_name})), class_unlocks: _rowsAsObjects(_classUnlocksSheet()), class_meta: _rowsAsObjects(_classMetaSheet()) });
   }
 
-  // הגנת פרטיות: קריאת שורות תלמידים (לא לוח קבוצות) דורשת code ספציפי - בלעדיו זו
-  // הייתה מחזירה dump מלא של כל תלמידי כל בתי הספר (שמות, דרכונים, הישגים) לכל מי
-  // שקורא את ה-URL הציבורי. pullMine() בצד הלקוח כבר תמיד שולח code, אז זה לא שובר כלום.
-  if (!p.code) {
-    return _json({ ok: false, error: 'code parameter required' });
-  }
-  let rows = _rowsAsObjects(_sheet());
-  rows = rows.filter((r) => String(r.code) === p.code);
-  if (p.school) rows = rows.filter((r) => String(r.school_id) === p.school);
-  if (p.class) rows = rows.filter((r) => String(r.class_id) === p.class);
-  if (p.track) rows = rows.filter((r) => String(r.track) === p.track);
-  // פתיחה כיתתית ע"י המדריך/ה: התלמיד/ה מקבל/ת max(הערך האישי, הערך של הכיתה), עד התקרה
-  // אם הכיתה נסגרה (class_closed_from - הלקוח שומר אותה ומגביל גם את הערך המקומי)
-  rows = rows.map((r) => {
-    const info = _classUnlockInfo(r.school_id, r.class_id);
-    return Object.assign({}, r, { unlocked_through: _effectiveUnlock(r.unlocked_through, info),
-      class_side_quests: info.side, class_closed_from: info.closed });
-  });
-  return _json({ ok: true, rows: rows });
+  // Personal rows are only returned by an authenticated POST.
+  return _json({ok:false,error:'auth_required'});
 }
 
 function _upsert(sh, fields, keyFields, body, buildRow) {
@@ -536,31 +611,49 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     const body = JSON.parse(e.postData.contents);
-    if (body.token !== _sharedSecret()) {
+    if (!body.token || body.token !== _sharedSecret()) {
       return _json({ ok: false, error: 'bad token' });
     }
 
     // כניסת מדריך/ה: סיסמה → token זמני (POST בלבד, כדי שהסיסמה לא תופיע ב-URL)
     if (body.type === 'login') return _json(_login(body));
 
-    if (body.type === 'gallery_submit') {
-      const sh = _gallerySheet();
-      const id = 'g' + Date.now() + Math.floor(Math.random() * 1000);
-      sh.appendRow([
-        id, body.school_id || '', body.class_id || '', body.group_name || '',
-        body.title || '', body.image_url || '', body.description || '', 0,
-        new Date().toISOString(),
-      ]);
-      return _json({ ok: true, id: id });
+    if (body.type === 'student_login' || body.type === 'student_register') return _json(_studentEntry(body));
+    if (['guide_note','teacher_create','teacher_open','teacher_save'].includes(body.type)) return _json(_privateNotes(body));
+    if (body.type === 'teacher_read' && ['class_progress','teacher_overview','admin_students'].includes(body.action)) {
+      return _read(Object.assign({},body,{type:body.action}));
     }
 
-    if (body.type === 'gallery_vote') {
+    let student = null;
+    if (['student_read','student_save','groups','group','gallery_submit','gallery_vote','gallery_list'].includes(body.type)) {
+      student = _studentFor(body);
+      if (!student) return _json({ok:false,error:'student_auth'});
+    }
+    if (body.type === 'student_read') return _json(_studentResult(student,false));
+    if (body.type === 'groups') {
+      const rows = _rowsAsObjects(_groupsSheet()).filter(r => String(r.school_id)===String(student.school_id) &&
+        String(r.class_id)===String(student.class_id)).map(r=>({group_name:r.group_name,leaves:r.leaves}));
+      return _json({ok:true,rows});
+    }
+    if (body.type === 'gallery_submit') {
+      if (!_field(body.title) || !/^https:\/\//i.test(body.image_url) || String(body.description||'').length>300 ||
+          /^[=+@-]/.test(_text(body.description))) return _json({ok:false,error:'invalid_entry'});
+      const id = 'g' + Utilities.getUuid();
+      _gallerySheet().appendRow([id,'','','',_text(body.title),body.image_url,body.description||'',0,new Date().toISOString()]);
+      return _json({ok:true,id});
+    }
+    if (body.type === 'gallery_list' || body.type === 'gallery_vote') {
+      const voter = _mac('vote',_accountKey(student));
+      const voted = new Set(_rowsAsObjects(_ballots()).filter(v=>v.voter===voter).map(v=>String(v.item)));
+      if (body.type==='gallery_list') return _json({ok:true,rows:_galleryPublic().map(r=>Object.assign(r,{voted:voted.has(r.id)}))});
+      if (voted.has(String(body.id))) return _json({ok:true,already:true});
       const sh = _gallerySheet();
       const data = sh.getDataRange().getValues();
       const idCol = GALLERY_FIELDS.indexOf('id');
       const votesCol = GALLERY_FIELDS.indexOf('votes');
       for (let i = 1; i < data.length; i++) {
         if (String(data[i][idCol]) === String(body.id)) {
+          _ballots().appendRow([String(body.id),voter]);
           const newVotes = (Number(data[i][votesCol]) || 0) + 1;
           sh.getRange(i + 1, votesCol + 1).setValue(newVotes);
           return _json({ ok: true, votes: newVotes });
@@ -584,21 +677,6 @@ function doPost(e) {
         }
       }
       return _json({ ok: false, error: 'gallery id not found' });
-    }
-
-    // הערות מורה לצירוף מורה+כיתה - upsert, לא דורסים notes_json קיים במשהו ריק/חסר
-    // שמגיע ממכשיר שעוד לא הספיק להתעדכן (אותו עיקרון הגנה כמו passport1/achievements).
-    if (body.type === 'teacher') {
-      _upsert(_teachersSheet(), TEACHERS_FIELDS, TEACHERS_KEY_FIELDS, body, (headers, existing) => headers.map((h, i) => {
-        if (h === 'last_updated') return new Date().toISOString();
-        if (h === 'notes_json' && existing) {
-          const incoming = body[h];
-          const current = existing[i];
-          if ((incoming === undefined || incoming === '' || incoming === '{}') && current) return current;
-        }
-        return body[h] !== undefined ? body[h] : '';
-      }));
-      return _json({ ok: true });
     }
 
     // מדריך/ה פותח/ת שיעור לכל הכיתה (teacher-dashboard.html): שומר ערך כיתתי (לתלמידים
@@ -682,7 +760,7 @@ function doPost(e) {
     // בסנכרון הבא (upsert רגיל משאיר את השם הקיים כשהדגל דולק; pullMine מאמץ אותו מקומית).
     if (body.type === 'rename_student') {
       const name = String(body.student_name || '').trim();
-      if (!body.school_id || !body.class_id || !body.code || !name) return _json({ ok: false, error: 'school_id, class_id, code, student_name required' });
+      if (!body.school_id || !body.class_id || !body.code || !_field(name)) return _json({ ok: false, error: 'school_id, class_id, code, student_name required' });
       const denied = _guard(body, body.school_id, body.class_id);
       if (denied) return _json(denied);
       const updated = _setStudentFields(body.school_id, body.class_id, [body.code], { student_name: name, name_by_teacher: '1' });
@@ -696,15 +774,16 @@ function doPost(e) {
       if (!body.school_id || !body.class_id || !codes.length) return _json({ ok: false, error: 'school_id, class_id, code(s) required' });
       const denied = _guard(body, body.school_id, body.class_id);
       if (denied) return _json(denied);
+      if (_text(body.group_name) && !_field(body.group_name)) return _json({ok:false,error:'invalid_group'});
       const updated = _setStudentFields(body.school_id, body.class_id, codes, { group_name: String(body.group_name || '').trim() });
       return _json(updated ? { ok: true, students_updated: updated } : { ok: false, error: 'student not found' });
     }
 
     // הוספת תלמיד/ה ע"י המדריך/ה: שורה חדשה עם קוד 4 ספרות פנוי בכיתה. התלמיד/ה נכנס/ת
-    // אחר כך עם "יש לי כבר קוד". track = 'middle' כמו בכל שורה שהאתר יוצר (חלק מהמפתח).
+    // אחר כך בשם ובקוד. המסלול נקבע לפי הכיתה שנבחרה.
     if (body.type === 'add_student') {
       const name = String(body.student_name || '').trim();
-      if (!body.school_id || !body.class_id || !name) return _json({ ok: false, error: 'school_id, class_id, student_name required' });
+      if (!body.school_id || !body.class_id || !_field(name)) return _json({ ok: false, error: 'school_id, class_id, student_name required' });
       const denied = _guard(body, body.school_id, body.class_id);
       if (denied) return _json(denied);
       const sh = _sheet();
@@ -712,12 +791,12 @@ function doPost(e) {
         String(r.class_id) === String(body.class_id)).map((r) => String(r.code));
       let code = '';
       for (let k = 0; k < 200 && !code; k++) {
-        const c = String(1000 + Math.floor(Math.random() * 9000));
+        const c = String(1000 + parseInt(Utilities.getUuid().slice(0,8),16)%9000);
         if (used.indexOf(c) === -1) code = c;
       }
       if (!code) return _json({ ok: false, error: 'no free code' });
       const now = new Date().toISOString();
-      const vals = { track: 'middle', school_id: body.school_id, class_id: body.class_id, student_name: name, code: code,
+      const vals = { track: body.track==='elementary'?'elementary':'middle', school_id: body.school_id, class_id: body.class_id, student_name: name, code: code,
         name_by_teacher: '1', last_updated: now };
       sh.appendRow(_headersOf(sh).map((h) => (vals[h] !== undefined ? vals[h] : '')));
       return _json({ ok: true, code: code, student_name: name });
@@ -737,6 +816,7 @@ function doPost(e) {
       if (!body.school_id || !body.class_id) return _json({ ok: false, error: 'school_id, class_id required' });
       const denied = _guard(body, body.school_id, body.class_id);
       if (denied) return _json(denied);
+      if (_text(body.display_name) && !_field(body.display_name)) return _json({ok:false,error:'invalid_name'});
       _upsert(_classMetaSheet(), CLASS_META_FIELDS, CLASS_META_KEY_FIELDS, body, (headers) => headers.map((h) => {
         if (h === 'last_updated') return new Date().toISOString();
         if (h === 'display_name') return String(body.display_name || '').trim();
@@ -747,6 +827,7 @@ function doPost(e) {
 
     if (body.type === 'group') {
       // addLeaves מתווסף לסכום הקיים של הקבוצה (לא דורס) - תואם את addToGroup() ב-leaves.html
+      if (!_field(body.group_name)) return _json({ok:false,error:'invalid_group'});
       const add = Number(body.addLeaves) || 0;
       const rowValues = _upsert(_groupsSheet(), GROUPS_FIELDS, GROUPS_KEY_FIELDS, body, (headers, existing) => {
         const currentLeaves = existing ? Number(existing[headers.indexOf('leaves')]) || 0 : 0;
@@ -759,35 +840,28 @@ function doPost(e) {
       return _json({ ok: true, leaves: rowValues[GROUPS_FIELDS.indexOf('leaves')] });
     }
 
-    // מיזוג בטוח בצד השרת - לא רק בצד הלקוח (pullMine): אם לתלמיד/זוג שני מכשירים ומכשיר
-    // "מפגר" שולח POST אחרי שמכשיר אחר כבר עדכן את השרת לערך גבוה יותר, בלי המיזוג הזה
-    // השורה הייתה נדרסת אחורה. נצפה כתרחיש אמיתי בבדיקת הפאנל - לא רק תיאורטי.
-    // unlocked_through (השיעור הגבוה ביותר שמותר לתלמיד/ה לפתוח) מתנהג באותו אופן -
-    // לעולם לא נסוג אחורה, גם אם מכשיר ישן שולח ערך נמוך יותר בטעות.
-    const LS_FIELDS = FIELDS.filter((h) => /^ls\d+$/.test(h)).concat(['leaves_spent', 'unlocked_through']);
-    _upsert(_sheet(), FIELDS, KEY_FIELDS, body, (headers, existing) => headers.map((h, i) => {
-      if (h === 'last_updated') return new Date().toISOString();
-      if (h === 'last_seen') return new Date().toISOString(); // רק כאן - סנכרון ממכשיר התלמיד/ה
-      // שדות שרק המדריך/ה משנה (rename_student / set_group_name) - מכשיר התלמיד/ה לא דורס.
-      if (existing && (h === 'name_by_teacher' || h === 'removed')) return existing[i];
-      if (existing && h === 'student_name' && String(existing[headers.indexOf('name_by_teacher')]) === '1') return existing[i];
-      if (existing && h === 'group_name' && !body.group_name) return existing[i];
-      if (LS_FIELDS.indexOf(h) !== -1) {
-        const incoming = Number(body[h]) || 0;
-        const current = existing ? Number(existing[i]) || 0 : 0;
-        return Math.max(incoming, current);
-      }
-      if ((h === 'passport1' || h === 'achievements') && existing) {
-        const incoming = body[h];
-        const current = existing[i];
-        // לא דורסים בלוב תוכן קיים במשהו ריק/חסר שמגיע ממכשיר שעוד לא הספיק להתעדכן
-        if ((incoming === undefined || incoming === '' || incoming === '{}') && current) return current;
-      }
-      return body[h] !== undefined ? body[h] : '';
+    if (body.type !== 'student_save') return _json({ok:false,error:'unsupported'});
+    // Optimistic concurrency for free-form data. A late beacon can never replace
+    // a newer passport. Student writes cannot change names, groups or access.
+    const next = Object.assign({},student);
+    for (const field of ['passport1','achievements']) {
+      if (body[field] === undefined) continue;
+      const value = JSON.parse(body[field]);
+      if (typeof body[field] !== 'string' || !value || Array.isArray(value) ||
+          typeof value !== 'object' || body[field].length>49000) return _json({ok:false,error:'invalid_data'});
+      if (Object.keys(value).length || !next[field]) next[field] = body[field];
+    }
+    const revision = _revision(next);
+    if (body.revision !== _revision(student) && revision !== _revision(student)) return _json({ok:false,error:'conflict'});
+    _upsert(_sheet(), FIELDS, KEY_FIELDS, student, (headers, existing) => headers.map((h,i) => {
+      if (h==='last_updated' || h==='last_seen') return new Date().toISOString();
+      if (/^ls\d+$/.test(h) || h==='leaves_spent') return Math.max(Number(existing[i])||0, Number(body[h])||0);
+      if (h==='passport1' || h==='achievements') return next[h] || '{}';
+      return existing[i];
     }));
-    return _json({ ok: true });
+    return _json({ok:true,revision});
   } catch (err) {
-    return _json({ ok: false, error: String(err) });
+    return _json({ ok: false, error: 'request_failed' });
   } finally {
     lock.releaseLock();
   }

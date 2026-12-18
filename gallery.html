@@ -33,9 +33,9 @@
 
     <div id="page-content">
       <!-- SUBMIT FORM -->
-      <div class="bg-white rounded-3xl shadow-2xl p-8 mb-10">
+      <div id="submission" class="bg-white rounded-3xl shadow-2xl p-8 mb-10">
         <h2 class="text-2xl font-black mb-4">📤 הגישו את האבטיפוס שלכם</h2>
-        <p class="text-sm text-gray-500 mb-4">שם/כותרת הפרויקט + קישור לתמונה (Google Drive / Google Photos - וודאו ששיתפתם את הקישור כ"כל מי שיש לו את הקישור") + תיאור קצר.</p>
+        <p class="text-sm text-gray-500 mb-4">כתבו כותרת ותיאור קצר והוסיפו קישור מאובטח לתמונת הפרויקט. הגלריה פתוחה לכולם. אל תוסיפו שמות, תמונות של אנשים או פרטים מזהים.</p>
         <div class="grid md:grid-cols-2 gap-3 mb-3">
           <input id="g-title" type="text" placeholder="שם הפרויקט" class="border-2 rounded-xl p-3">
           <input id="g-image" type="url" placeholder="קישור לתמונה (https://...)" class="border-2 rounded-xl p-3">
@@ -56,29 +56,23 @@
       return !!(window.GC_SYNC && window.SHEETS_CONFIG && window.SHEETS_CONFIG.enabled);
     }
     function esc(s){ return String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c])); }
-    function votedIds(){
-      try { return JSON.parse(localStorage.getItem('voted_gallery_ids')||'[]'); } catch(e){ return []; }
-    }
-    function markVoted(id){
-      const v=votedIds(); v.push(id); localStorage.setItem('voted_gallery_ids', JSON.stringify(v));
-    }
-
+    const canParticipate=!!GC_ID.getIdentity();
+    document.getElementById('submission').hidden=!canParticipate;
     function renderGallery(rows){
       const grid=document.getElementById('gallery-grid');
       const empty=document.getElementById('gallery-empty');
       if(!rows.length){ grid.innerHTML=''; empty.classList.remove('hidden'); return; }
       empty.classList.add('hidden');
-      const voted=votedIds();
+
       grid.innerHTML=rows.map(r=>{
-        const already=voted.includes(r.id);
+        const already=r.voted;
         return `<div class="bg-white rounded-2xl shadow-lg overflow-hidden flex flex-col">
-          <img src="${esc(r.image_url)}" alt="${esc(r.title)}" class="w-full h-44 object-cover bg-gray-100" onerror="this.style.display='none'">
+          <img referrerpolicy="no-referrer" src="${esc(r.image_url)}" alt="${esc(r.title)}" class="w-full h-44 object-cover bg-gray-100" onerror="this.style.display='none'">
           <div class="p-4 flex-1 flex flex-col">
             <h3 class="font-black text-lg mb-1">${esc(r.title)||'(ללא שם)'}</h3>
-            <p class="text-xs text-gray-400 mb-2">🏫 ${esc(r.school_id)||'—'} · ${esc(r.class_id)||'—'} · ${esc(r.group_name)||''}</p>
             <p class="text-sm text-gray-600 flex-1 mb-3">${esc(r.description)||''}</p>
-            <button ${already?'disabled':''} onclick="vote('${esc(r.id)}')" class="w-full rounded-xl p-2 font-bold text-sm ${already?'bg-gray-100 text-gray-400 cursor-not-allowed':'bg-lime-100 hover:bg-lime-200 text-lime-800'}">
-              ${already?'✅ הצבעתם':'👍 הצביעו'} (${r.votes||0})
+            <button ${already||!canParticipate?'disabled':''} data-item="${esc(r.id)}" onclick="vote(this)" class="w-full rounded-xl p-2 font-bold text-sm ${already?'bg-gray-100 text-gray-400 cursor-not-allowed':'bg-lime-100 hover:bg-lime-200 text-lime-800'}">
+              ${!canParticipate?'היכנסו לחשבון כדי להצביע':already?'✅ הצבעתם':'👍 הצביעו'} (${r.votes||0})
             </button>
           </div>
         </div>`;
@@ -90,10 +84,11 @@
       renderGallery((resp && resp.ok && resp.rows) ? resp.rows : []);
     }
 
-    async function vote(id){
-      if(votedIds().includes(id)) return;
-      markVoted(id);
-      await GC_SYNC.voteGallery(id);
+    async function vote(button){
+      if (button.disabled || !canParticipate) return;
+      button.disabled=true;
+      const res=await GC_SYNC.voteGallery(button.dataset.item);
+      if (!res.ok) { button.disabled=false; alert('ההצבעה לא נשמרה. נסו שוב.'); return; }
       loadGallery();
     }
 
@@ -102,7 +97,7 @@
       const image_url=document.getElementById('g-image').value.trim();
       const description=document.getElementById('g-desc').value.trim();
       const status=document.getElementById('g-status');
-      if(!title || !image_url){ status.textContent='נא למלא לפחות שם וקישור לתמונה'; status.className='text-sm text-center mt-3 text-red-600'; return; }
+      if(!title || !image_url.startsWith("https://")){ status.textContent='נא למלא לפחות שם וקישור לתמונה'; status.className='text-sm text-center mt-3 text-red-600'; return; }
       status.textContent='שולח...'; status.className='text-sm text-center mt-3 text-gray-500';
       const resp = await GC_SYNC.submitGallery({title, image_url, description});
       if(resp && resp.ok){

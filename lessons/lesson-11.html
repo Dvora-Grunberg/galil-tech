@@ -7,10 +7,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -254,13 +254,13 @@
 
 </div>
 <script>
-const STEPS=6;let cur=1,lv=parseInt(localStorage.getItem('ls11')||'0'),maxReached=1;
+const STEPS=6;let cur=1,lv=parseInt(GC_STORE.getItem('ls11')||'0'),maxReached=1;
 let insightSaved=false,entry11Saved=false;
 
 function goTo(n){if(n<1||n>STEPS)return;document.getElementById('step-'+cur).classList.remove('active');cur=n;if(cur>maxReached)maxReached=cur;document.getElementById('step-'+cur).classList.add('active');renderDots();updateHeader();window.scrollTo({top:0,behavior:'smooth'});updateMascot(cur);}
 function updateHeader(){document.getElementById('plabel').textContent='שלב '+cur+' מתוך '+STEPS;document.getElementById('pbar').style.width=Math.round((cur/STEPS)*100)+'%';}
 function renderDots(){document.querySelectorAll('.step-dot').forEach((d,i)=>{d.className='step-dot'+(i+1<cur?' done':'')+(i+1===cur?' current':'');});}
-function addLv(n){lv+=n;localStorage.setItem('ls11',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=11;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();lv=parseInt(localStorage.getItem('ls11')||'0');document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}
+function addLv(n){lv+=n;GC_STORE.setItem('ls11',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=11;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();lv=parseInt(GC_STORE.getItem('ls11')||'0');document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}
 function leafBurst(n){for(let i=0;i<Math.min(n,8);i++){const el=document.createElement('div');el.className='leaf-burst';el.textContent='🌿';el.style.left=(20+Math.random()*60)+'vw';el.style.top=(15+Math.random()*50)+'vh';el.style.setProperty('--tx',(Math.random()*120-60)+'px');el.style.setProperty('--ty',(-80-Math.random()*80)+'px');document.body.appendChild(el);setTimeout(()=>el.remove(),950);}}
 function ansQ(el,correct,qid){
   const c=document.getElementById(qid);if(!c||c.dataset.done)return;c.dataset.done='1';c.querySelectorAll('.quiz-opt').forEach(o=>o.style.pointerEvents='none');el.classList.add(correct?'correct':'wrong');if(!correct){const r=c.querySelector('[data-correct="true"]');if(r)r.classList.add('correct');}
@@ -282,7 +282,7 @@ ansQ = function(el, correct, qid) {
 };
 function loadChart(){
   try{
-    const p=JSON.parse(localStorage.getItem('passport1')||'{}');const data=p.growthData||[];
+    const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');const data=p.growthData||[];
     const el=document.getElementById('lesson11-chart');
     if(!data.length){el.innerHTML='<p class="text-gray-400 text-sm">לא נמצאו מדידות — הזינו נתונים בשיעורים 4/10</p>';return;}
     const heights=data.map(d=>d.height);
@@ -309,12 +309,12 @@ function loadChart(){
   }catch(e){}}
 function saveInsight(){
   if(insightSaved)return;const t=document.getElementById('insight-text').value.trim();if(!t){mascotSay('כתבו תובנה!','🔬');return;}
-  insightSaved=true;const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson11Insight=t;localStorage.setItem('passport1',JSON.stringify(p));
+  insightSaved=true;const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson11Insight=t;GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('insight-saved').classList.remove('hidden');addLv(20);mascotSay('מדען נתונים! 🏅','🔬');checkStep5();
 }
 function saveEntry11(){
   if(entry11Saved)return;const obs=document.getElementById('p11-obs').value.trim();if(!obs)return;entry11Saved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson11={obs,date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson11={obs,date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('p11-saved').classList.remove('hidden');addLv(10);checkStep5();
 }
 function checkStep5(){if(insightSaved&&entry11Saved)document.getElementById('btn5').classList.remove('hidden');}
@@ -324,7 +324,7 @@ function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=docume
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();loadChart();
-  try{const p=JSON.parse(localStorage.getItem('passport1')||'{}');if(p.lesson11)document.getElementById('p11-obs').value=p.lesson11.obs||'';if(p.lesson11Insight){document.getElementById('insight-text').value=p.lesson11Insight;insightSaved=true;}if(p.lesson11){entry11Saved=true;}checkStep5();}catch(e){}
+  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');if(p.lesson11)document.getElementById('p11-obs').value=p.lesson11.obs||'';if(p.lesson11Insight){document.getElementById('insight-text').value=p.lesson11Insight;insightSaved=true;}if(p.lesson11){entry11Saved=true;}checkStep5();}catch(e){}
   mascotSay(mascotLines[1],'🌱');
 }
 init();

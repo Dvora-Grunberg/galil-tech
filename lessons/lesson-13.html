@@ -7,10 +7,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -238,13 +238,13 @@
 
 </div>
 <script>
-const STEPS=6;let cur=1,lv=parseInt(localStorage.getItem('ls13')||'0'),maxReached=1;
+const STEPS=6;let cur=1,lv=parseInt(GC_STORE.getItem('ls13')||'0'),maxReached=1;
 let povSaved=false,ideas13Saved=false,finalIdeaSaved=false,entry13Saved=false;
 
 function goTo(n){if(n<1||n>STEPS)return;document.getElementById('step-'+cur).classList.remove('active');cur=n;if(cur>maxReached)maxReached=cur;document.getElementById('step-'+cur).classList.add('active');renderDots();updateHeader();window.scrollTo({top:0,behavior:'smooth'});updateMascot(cur);}
 function updateHeader(){document.getElementById('plabel').textContent='שלב '+cur+' מתוך '+STEPS;document.getElementById('pbar').style.width=Math.round((cur/STEPS)*100)+'%';}
 function renderDots(){document.querySelectorAll('.step-dot').forEach((d,i)=>{d.className='step-dot'+(i+1<cur?' done':'')+(i+1===cur?' current':'');});}
-function addLv(n){lv+=n;localStorage.setItem('ls13',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=13;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();lv=parseInt(localStorage.getItem('ls13')||'0');document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}
+function addLv(n){lv+=n;GC_STORE.setItem('ls13',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=13;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();lv=parseInt(GC_STORE.getItem('ls13')||'0');document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}
 function leafBurst(n){for(let i=0;i<Math.min(n,8);i++){const el=document.createElement('div');el.className='leaf-burst';el.textContent='🌿';el.style.left=(20+Math.random()*60)+'vw';el.style.top=(15+Math.random()*50)+'vh';el.style.setProperty('--tx',(Math.random()*120-60)+'px');el.style.setProperty('--ty',(-80-Math.random()*80)+'px');document.body.appendChild(el);setTimeout(()=>el.remove(),950);}}
 function ansQ(el,correct,qid){
   const c=document.getElementById(qid);if(!c||c.dataset.done)return;c.dataset.done='1';c.querySelectorAll('.quiz-opt').forEach(o=>o.style.pointerEvents='none');el.classList.add(correct?'correct':'wrong');if(!correct){const r=c.querySelector('[data-correct="true"]');if(r)r.classList.add('correct');}
@@ -272,31 +272,31 @@ function startTimer(){
 function savePOV(){
   if(povSaved)return;const who=document.getElementById('pov-who').value.trim(),what=document.getElementById('pov-what').value.trim(),why=document.getElementById('pov-why').value.trim();
   if(!who||!what){mascotSay('מלאו לפחות מי + צריך מה!','📌');return;}povSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson13POV={who,what,why,date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson13POV={who,what,why,date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('pov-saved').classList.remove('hidden');addLv(15);document.getElementById('q-pov-wrap').classList.add('show');mascotSay('POV נשמר! זה הבסיס לכל','📌');
   if(window.GC){
     GC.completeSideQuest('sq-13-pov');
     // completeSideQuest awards leaves through GC.addLeaves (core.js), which updates
     // GC._lv independently of this page's local `lv` variable — resync so the next
     // local addLv() call doesn't overwrite localStorage with a stale (lower) total.
-    lv=parseInt(localStorage.getItem('ls13')||'0');
+    lv=parseInt(GC_STORE.getItem('ls13')||'0');
     document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;
   }
 }
 function saveIdeas13(){
   if(ideas13Saved)return;const ideas=[1,2,3].map(i=>document.getElementById('idea-'+i).value.trim()).filter(Boolean);
   if(ideas.length<2){mascotSay('כתבו לפחות 2 רעיונות!','💡');return;}ideas13Saved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson13Ideas=ideas.concat([document.getElementById('idea-4').value.trim(),document.getElementById('idea-5').value.trim()]).filter(Boolean);localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson13Ideas=ideas.concat([document.getElementById('idea-4').value.trim(),document.getElementById('idea-5').value.trim()]).filter(Boolean);GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('ideas13-saved').classList.remove('hidden');addLv(15);document.getElementById('btn4').classList.remove('hidden');mascotSay(ideas.length+' רעיונות! כמות > איכות בשלב הזה','💡');
 }
 function saveFinalIdea(){
   if(finalIdeaSaved)return;const t=document.getElementById('final-idea').value.trim();if(!t){mascotSay('כתבו את הרעיון הזוכה!','🎯');return;}finalIdeaSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson13Final=t;localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson13Final=t;GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('final-idea-saved').classList.remove('hidden');addLv(10);checkStep5();
 }
 function saveEntry13(){
   if(entry13Saved)return;const obs=document.getElementById('p13-obs').value.trim();if(!obs)return;entry13Saved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson13={obs,date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson13={obs,date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('p13-saved').classList.remove('hidden');addLv(10);checkStep5();
 }
 function checkStep5(){if(finalIdeaSaved&&entry13Saved)document.getElementById('btn5').classList.remove('hidden');}
@@ -310,7 +310,7 @@ function init(){
   // config and actually pay out the reward — this page uses a local init(), not
   // GC.initLesson(), so core.js's auto-register hook never fires on its own.
   if(window.GC&&typeof GC._autoRegisterSideQuest==='function')GC._autoRegisterSideQuest(13);
-  try{const p=JSON.parse(localStorage.getItem('passport1')||'{}');
+  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
     if(p.lesson13POV){document.getElementById('pov-who').value=p.lesson13POV.who||'';document.getElementById('pov-what').value=p.lesson13POV.what||'';document.getElementById('pov-why').value=p.lesson13POV.why||'';povSaved=true;document.getElementById('q-pov-wrap').classList.add('show');document.getElementById('btn3').classList.remove('hidden');}
     if(p.lesson13Ideas&&p.lesson13Ideas.length>0){p.lesson13Ideas.forEach((idea,i)=>{const el=document.getElementById('idea-'+(i+1));if(el)el.value=idea;});ideas13Saved=true;document.getElementById('btn4').classList.remove('hidden');}
     if(p.lesson13Final){document.getElementById('final-idea').value=p.lesson13Final;finalIdeaSaved=true;}

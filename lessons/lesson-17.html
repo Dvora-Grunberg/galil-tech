@@ -7,10 +7,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -260,7 +260,7 @@
 
 </div>
 <script>
-const STEPS=6;let cur=1,lv=parseInt(localStorage.getItem('ls17')||'0'),maxReached=1;
+const STEPS=6;let cur=1,lv=parseInt(GC_STORE.getItem('ls17')||'0'),maxReached=1;
 const LEVELS=[[0,'🌱 זרע'],[150,'🌿 שתיל'],[400,'🌳 צמח צעיר'],[700,'🌻 פורח'],[1050,'🏆 חקלאי העתיד']];
 let chosenPath='';
 let mappingSaved=false,passportClosed=false,surveySaved=false,letterSaved=false,badgeClaimed=false,entry17Saved=false;
@@ -282,7 +282,7 @@ function setRecommend(val,el){
 function goTo(n){if(n<1||n>STEPS)return;document.getElementById('step-'+cur).classList.remove('active');cur=n;if(cur>maxReached)maxReached=cur;document.getElementById('step-'+cur).classList.add('active');renderDots();updateHeader();window.scrollTo({top:0,behavior:'smooth'});updateMascot(cur);if(n===6)showTotals();}
 function updateHeader(){document.getElementById('plabel').textContent='שלב '+cur+' מתוך '+STEPS;document.getElementById('pbar').style.width=Math.round((cur/STEPS)*100)+'%';}
 function renderDots(){document.querySelectorAll('.step-dot').forEach((d,i)=>{d.className='step-dot'+(i+1<cur?' done':'')+(i+1===cur?' current':'');});}
-function addLv(n){lv+=n;localStorage.setItem('ls17',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=17;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();const _synced=parseInt(localStorage.getItem('ls17')||'0');if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}}
+function addLv(n){lv+=n;GC_STORE.setItem('ls17',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=17;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();const _synced=parseInt(GC_STORE.getItem('ls17')||'0');if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}}
 function leafBurst(n){for(let i=0;i<Math.min(n,8);i++){const el=document.createElement('div');el.className='leaf-burst';el.textContent='🌿';el.style.left=(20+Math.random()*60)+'vw';el.style.top=(15+Math.random()*50)+'vh';el.style.setProperty('--tx',(Math.random()*120-60)+'px');el.style.setProperty('--ty',(-80-Math.random()*80)+'px');document.body.appendChild(el);setTimeout(()=>el.remove(),950);}}
 function ansQ(el,correct,qid){
   const c=document.getElementById(qid);if(!c||c.dataset.done)return;c.dataset.done='1';c.querySelectorAll('.quiz-opt').forEach(o=>o.style.pointerEvents='none');el.classList.add(correct?'correct':'wrong');if(!correct){const r=c.querySelector('[data-correct="true"]');if(r)r.classList.add('correct');}
@@ -304,24 +304,24 @@ ansQ = function(el, correct, qid) {
 function pickPath(el,path){chosenPath=path;document.querySelectorAll('#path-btns button').forEach(b=>b.classList.remove('chosen'));el.classList.add('chosen');}
 function saveMapping(){
   if(mappingSaved)return;const fav=document.getElementById('fav-lesson').value.trim();if(!fav&&!chosenPath){mascotSay('מלאו לפחות שיעור אהוב!','🗺️');return;}mappingSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson17Mapping={fav,path:chosenPath,future:document.getElementById('future-path').value.trim()};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson17Mapping={fav,path:chosenPath,future:document.getElementById('future-path').value.trim()};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('mapping-saved').classList.remove('hidden');addLv(15);document.getElementById('btn2').classList.remove('hidden');mascotSay('מיפוי נשמר! '+chosenPath,'🗺️');
 }
 function closePassport(){
   if(passportClosed)return;passportClosed=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.closed=true;p.closingNote=document.getElementById('final-sentence').value.trim();p.plantSummary=document.getElementById('plant-summary').value.trim();p.closedDate=new Date().toLocaleDateString('he-IL');localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.closed=true;p.closingNote=document.getElementById('final-sentence').value.trim();p.plantSummary=document.getElementById('plant-summary').value.trim();p.closedDate=new Date().toLocaleDateString('he-IL');GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('passport-closed').classList.remove('hidden');addLv(15);document.getElementById('btn3').classList.remove('hidden');mascotSay('הדרכון נסגר! שמור לעד 📔','📔');
 }
 function saveSurvey(){
   if(surveySaved)return;surveySaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
   p.survey={best:document.getElementById('survey-best').value.trim(),hard:document.getElementById('survey-hard').value.trim(),suggest:document.getElementById('survey-suggest').value.trim(),stars:_surveyStars,recommend:_surveyRecommend};
-  localStorage.setItem('passport1',JSON.stringify(p));
+  GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('survey-sent').classList.remove('hidden');addLv(5);checkStep4();
 }
 function saveLetter(){
   if(letterSaved)return;const t=document.getElementById('letter-next').value.trim();if(!t)return;letterSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.letterNext=t;localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.letterNext=t;GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('letter-saved').classList.remove('hidden');addLv(5);checkStep4();
 }
 function checkStep4(){if(surveySaved&&letterSaved)document.getElementById('btn4').classList.remove('hidden');}
@@ -348,12 +348,12 @@ function claimFinalBadge(){
 }
 function saveEntry17(){
   if(entry17Saved)return;const t=document.getElementById('p17-final').value.trim();if(!t)return;entry17Saved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson17={final:t,date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson17={final:t,date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('p17-saved').classList.remove('hidden');addLv(5);document.getElementById('btn5').classList.remove('hidden');
 }
 function showTotals(){
-  let total=parseInt(localStorage.getItem('ls55')||'0');for(let i=1;i<=17;i++){total+=parseInt(localStorage.getItem('ls'+i)||'0');}
-  const spent=parseInt(localStorage.getItem('leaves_spent')||'0');const earned=Math.max(total,0);
+  let total=parseInt(GC_STORE.getItem('ls55')||'0');for(let i=1;i<=17;i++){total+=parseInt(GC_STORE.getItem('ls'+i)||'0');}
+  const spent=parseInt(GC_STORE.getItem('leaves_spent')||'0');const earned=Math.max(total,0);
   document.getElementById('total-leaves-display').textContent=earned;
   const lvl=LEVELS.filter(l=>earned>=l[0]).pop();
   document.getElementById('total-level').textContent=lvl[1]+' ('+earned+' עלים)';
@@ -364,7 +364,7 @@ function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=docume
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(localStorage.getItem('passport1')||'{}');
+  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
     if(p.lesson17Mapping){document.getElementById('fav-lesson').value=p.lesson17Mapping.fav||'';document.getElementById('future-path').value=p.lesson17Mapping.future||'';if(p.lesson17Mapping.path){chosenPath=p.lesson17Mapping.path;document.querySelectorAll('#path-btns button').forEach(b=>{if(b.textContent.includes(p.lesson17Mapping.path.substring(0,5)))b.classList.add('chosen');});}mappingSaved=true;document.getElementById('btn2').classList.remove('hidden');}
     if(p.closed){passportClosed=true;document.getElementById('btn3').classList.remove('hidden');}
     if(p.survey){surveySaved=true;document.getElementById('survey-sent').classList.remove('hidden');}if(p.letterNext){letterSaved=true;document.getElementById('letter-next').value=p.letterNext;document.getElementById('letter-saved').classList.remove('hidden');}checkStep4();

@@ -7,10 +7,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -197,13 +197,13 @@
 
 </div>
 <script>
-const STEPS=6;let cur=1,lv=parseInt(localStorage.getItem('ls15')||'0'),maxReached=1;
+const STEPS=6;let cur=1,lv=parseInt(GC_STORE.getItem('ls15')||'0'),maxReached=1;
 let testSaved=false,testMissions=[],testLeaves=false,fixSaved=false,entry15Saved=false;
 
 function goTo(n){if(n<1||n>STEPS)return;document.getElementById('step-'+cur).classList.remove('active');cur=n;if(cur>maxReached)maxReached=cur;document.getElementById('step-'+cur).classList.add('active');renderDots();updateHeader();window.scrollTo({top:0,behavior:'smooth'});updateMascot(cur);}
 function updateHeader(){document.getElementById('plabel').textContent='שלב '+cur+' מתוך '+STEPS;document.getElementById('pbar').style.width=Math.round((cur/STEPS)*100)+'%';}
 function renderDots(){document.querySelectorAll('.step-dot').forEach((d,i)=>{d.className='step-dot'+(i+1<cur?' done':'')+(i+1===cur?' current':'');});}
-function addLv(n){lv+=n;localStorage.setItem('ls15',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=15;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();const _synced=parseInt(localStorage.getItem('ls15')||'0');if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}}
+function addLv(n){lv+=n;GC_STORE.setItem('ls15',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=15;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();const _synced=parseInt(GC_STORE.getItem('ls15')||'0');if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}}
 function leafBurst(n){for(let i=0;i<Math.min(n,8);i++){const el=document.createElement('div');el.className='leaf-burst';el.textContent='🌿';el.style.left=(20+Math.random()*60)+'vw';el.style.top=(15+Math.random()*50)+'vh';el.style.setProperty('--tx',(Math.random()*120-60)+'px');el.style.setProperty('--ty',(-80-Math.random()*80)+'px');document.body.appendChild(el);setTimeout(()=>el.remove(),950);}}
 function ansQ(el,correct,qid){
   const c=document.getElementById(qid);if(!c||c.dataset.done)return;c.dataset.done='1';c.querySelectorAll('.quiz-opt').forEach(o=>o.style.pointerEvents='none');el.classList.add(correct?'correct':'wrong');if(!correct){const r=c.querySelector('[data-correct="true"]');if(r)r.classList.add('correct');}
@@ -224,24 +224,24 @@ ansQ = function(el, correct, qid) {
 };
 function saveSuccessTest(){
   if(testSaved)return;const t=document.getElementById('success-test').value.trim();if(!t){mascotSay('הגדירו מה "עובד"!','🎯');return;}testSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson15Test=t;localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson15Test=t;GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('test-saved').classList.remove('hidden');addLv(10);document.getElementById('btn2').classList.remove('hidden');mascotSay('מבחן ברור = בדיקה אמיתית','🎯');
 }
 let testCount=0;
 function checkTest(el,idx){
   if(testMissions.includes(idx))return;testMissions.push(idx);el.classList.add('done-card');el.querySelector('.tm-icon').textContent='✅';testCount++;
-  if(testCount>=3&&!testLeaves){testLeaves=true;const pb=JSON.parse(localStorage.getItem('passport1')||'{}');pb.lesson15TestDone=true;localStorage.setItem('passport1',JSON.stringify(pb));document.getElementById('test-done').classList.remove('hidden');addLv(20);mascotSay('שיפור מהיר! +20 עלים','🔍');checkBtn3();}
+  if(testCount>=3&&!testLeaves){testLeaves=true;const pb=JSON.parse(GC_STORE.getItem('passport1')||'{}');pb.lesson15TestDone=true;GC_STORE.setItem('passport1',JSON.stringify(pb));document.getElementById('test-done').classList.remove('hidden');addLv(20);mascotSay('שיפור מהיר! +20 עלים','🔍');checkBtn3();}
 }
 function saveFix(){
   if(fixSaved)return;const t=document.getElementById('fix-desc').value.trim();if(!t)return;fixSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson15Fix=t;localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson15Fix=t;GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('fix-saved').classList.remove('hidden');addLv(10);checkBtn3();
   if(window.GC)GC.completeSideQuest('sq-15-fix');
 }
 function checkBtn3(){if(testLeaves&&fixSaved)document.getElementById('btn3').classList.remove('hidden');}
 function saveEntry15(){
   if(entry15Saved)return;const r=document.getElementById('p15-result').value.trim();if(!r)return;entry15Saved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson15={result:r,next:document.getElementById('p15-next').value.trim(),date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson15={result:r,next:document.getElementById('p15-next').value.trim(),date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('p15-saved').classList.remove('hidden');addLv(10);document.getElementById('badge-wrap').classList.remove('hidden');document.getElementById('btn4').classList.remove('hidden');mascotSay('בנאי האבטיפוס! 🛠️','🏅');
 }
 const mascotLines={1:'Fail Fast = לגלות בזמן, לתקן בזמן',2:'מבחן הצלחה = להגדיר "עובד" לפני שמנסים',3:'בדיקה + תיקון = שיפור מהיר!',4:'באדג׳ "בנאי האבטיפוס" — מגיע!',5:'כמעט סיימנו!',6:'יום ב׳ הסתיים! פיצ׳ מחכה ⭐'};
@@ -250,7 +250,7 @@ function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=docume
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(localStorage.getItem('passport1')||'{}');
+  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
     if(p.lesson15Test){document.getElementById('success-test').value=p.lesson15Test;testSaved=true;document.getElementById('btn2').classList.remove('hidden');}
     if(p.lesson15Fix){document.getElementById('fix-desc').value=p.lesson15Fix;fixSaved=true;}
     if(p.lesson15TestDone){testLeaves=true;document.getElementById('test-done').classList.remove('hidden');}

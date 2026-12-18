@@ -8,10 +8,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -696,15 +696,15 @@
 <script>
 // ═══ STATE ═══
 let cur=1; const TOTAL=7;
-let lv=parseInt(localStorage.getItem('ls5')||'0');
+let lv=parseInt(GC_STORE.getItem('ls5')||'0');
 let ans={}; let aqOk=0; let subOk=0; let mcCnt=0;
 let phWon=false,ecWon=false;
-const sName=localStorage.getItem('studentName')||'תלמיד';
+const sName=GC_STORE.getItem('studentName')||'תלמיד';
 
 // ═══ LEAVES ═══
-function addLv(n){lv+=n;localStorage.setItem('ls5',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('fl').textContent='🌿 '+lv;burst();GC._lid=5;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();
+function addLv(n){lv+=n;GC_STORE.setItem('ls5',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('fl').textContent='🌿 '+lv;burst();GC._lid=5;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();
   // resync — GC._checkStreak() may have written a streak bonus straight to localStorage
-  const _synced=parseInt(localStorage.getItem('ls5')||'0');
+  const _synced=parseInt(GC_STORE.getItem('ls5')||'0');
   if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('fl').textContent='🌿 '+lv;}
 }
 function burst(){for(let i=0;i<7;i++){const e=document.createElement('div');e.className='leaf-burst';e.style.cssText=`left:${15+Math.random()*70}%;top:${15+Math.random()*70}%;--tx:${(Math.random()-.5)*200}px;--ty:${-50-Math.random()*130}px;`;e.textContent='🌿';document.body.appendChild(e);setTimeout(()=>e.remove(),950);}}
@@ -869,8 +869,8 @@ function submitData(){
   const phSlider=document.getElementById('ph-sl');const ecSlider=document.getElementById('ec-sl');
   const phVal=phSlider?(phSlider.value/10).toFixed(1):null;const ecVal=ecSlider?(ecSlider.value/10).toFixed(1):null;
   const rec={name:sName,height:h,leaves:n,color:c,obs:document.getElementById('do').value,ph:phVal,ec:ecVal,ts:Date.now()};
-  let all=JSON.parse(localStorage.getItem('cls5')||'[]');
-  all=all.filter(r=>r.name!==sName);all.push(rec);localStorage.setItem('cls5',JSON.stringify(all));
+  let all=JSON.parse(GC_STORE.getItem('cls5')||'[]');
+  all=all.filter(r=>r.name!==sName);all.push(rec);GC_STORE.setItem('cls5',JSON.stringify(all));
   // P1.3: also persist to passport1 for cross-lesson data access
   if(window.GC) GC.pushPassport('measurements',{lesson:5,height:parseInt(h)||0,leaves:parseInt(n)||0,color:c,obs:rec.obs,ts:rec.ts});
   const map={green:'🟢',light:'🟡',yellow:'🔴',spots:'🟠'};
@@ -883,15 +883,15 @@ function submitData(){
   renderFeed();renderLB();
 }
 function renderFeed(){
-  const data=JSON.parse(localStorage.getItem('cls5')||'[]');
+  const data=JSON.parse(GC_STORE.getItem('cls5')||'[]');
   const feed=document.getElementById('feed');
   if(!data.length){feed.innerHTML='<p class="text-gray-400 text-center py-4 text-sm">עדיין אין נתונים</p>';return;}
   const map={green:'🟢',light:'🟡',yellow:'🔴',spots:'🟠'};
   feed.innerHTML=data.slice(-5).reverse().map(r=>`<div class="photo-card bg-gray-50 rounded-xl p-3 border"><p class="font-bold text-sm">${r.name} ${map[r.color]||''}</p><p class="text-xs text-gray-500">${r.height}ס"מ · ${r.leaves} עלים</p>${r.obs?`<p class="text-xs italic text-gray-400">"${r.obs}"</p>`:''}</div>`).join('');
 }
 function renderLB(){
-  const s=JSON.parse(localStorage.getItem('alv5')||'{}');
-  s[sName]=Math.max(s[sName]||0,lv);localStorage.setItem('alv5',JSON.stringify(s));
+  const s=JSON.parse(GC_STORE.getItem('alv5')||'{}');
+  s[sName]=Math.max(s[sName]||0,lv);GC_STORE.setItem('alv5',JSON.stringify(s));
   const sorted=Object.entries(s).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const m=['🥇','🥈','🥉','4.','5.'];
   document.getElementById('lb').innerHTML=sorted.map(([name,l],i)=>`<div class="flex justify-between py-2 px-3 ${name===sName?'bg-lime-50 rounded-xl font-bold':''}"><span>${m[i]} ${name}</span><span class="text-green-700 font-bold">${l} 🌿</span></div>`).join('');

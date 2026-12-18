@@ -1,140 +1,162 @@
-// assets/sheets-sync.js — סנכרון ל-Google Sheets (שלב 9ד, MASTER-WORKFLOW.md)
-// שכבה דקה מעל GC_ID (זהות, שלב 9ג) + מפתחות ls{N}/passport1 הקיימים ב-core.js.
-// לא פעיל כברירת מחדל — ראה data/sheets-config.js (enabled=false עד שיש Apps Script פרוס).
+// Shared transport for the account-aware Apps Script. No names, personal codes
+// or session tokens in query strings. Older servers must not receive v2 writes.
 (function () {
-  const GC_SYNC = (window.GC_SYNC = {});
-  // שורש האתר, יחסית לקובץ הזה (לטעינת assets/teacher-panel.js מכל עומק תיקייה)
-  const ROOT = ((document.currentScript && document.currentScript.src) || '').replace(/assets\/sheets-sync\.js.*$/, '');
-  let syncTimer = null;
-  // השרת דורס passport1 בכל ערך לא-ריק שמגיע. במכשיר חדש passport1 מקומי עלול להכיל רק
-  // resume (core.js) לפני שהמשיכה הסתיימה - לכן לא שולחים passport1 עד pullMine מוצלח בדף
-  // הזה (השרת שומר את הקיים כשהשדה חסר). passportHeld = נדחה, לשלוח אחרי המשיכה.
-  let pulledOk = false;
-  let passportHeld = false;
-
-  function cfg() {
-    return window.SHEETS_CONFIG || { enabled: false };
-  }
-
-  function collectPayload() {
-    const id = window.GC_ID && GC_ID.getIdentity();
-    if (!id) return null;
-    const payload = {
-      token: cfg().token,
-      track: 'middle', // המסלול הזה (הראשי/חטיבה) — ראה docs/data-schema.md, "היררכיית ריבוי-מסלולים"
-      school_id: id.school || '',
-      class_id: id.className || '',
-      // group_name לא נשלח - רק המדריך/ה קובע/ת אותו (set_group_name), והשרת שומר את הקיים
-      student_name: id.name || '',
-      code: id.code || '',
-      leaves_spent: localStorage.getItem('leaves_spent') || '0',
-      passport1: pulledOk ? (localStorage.getItem('passport1') || '{}') : undefined,
-      achievements: localStorage.getItem('gc_achievements') || '{}',
-      // השיעור הגבוה ביותר שמותר לפתוח - משתקף מהערך המקומי, שמגיע רק מפתיחת המדריך/ה
-      // (pullMine). סיום שיעור לא מקדם אותו. השרת לעולם לא מוריד אותו.
-      unlocked_through: localStorage.getItem('gc_unlocked_through') || '1',
-    };
-    for (let i = 1; i <= 17; i++) payload['ls' + i] = localStorage.getItem('ls' + i) || '0';
-    payload.ls55 = localStorage.getItem('ls55') || '0'; // שיעור 5.5
-    if (!pulledOk) passportHeld = true;
-    return payload;
-  }
-
-  // שליחה מיידית — מחזיר Promise עם תשובת השרת (או {skipped:true} אם הסנכרון כבוי/אין זהות)
-  GC_SYNC.pushNow = function () {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ skipped: true, reason: 'sync disabled' });
-    const payload = collectPayload();
-    if (!payload) return Promise.resolve({ skipped: true, reason: 'no identity' });
-    return fetch(c.url, { method: 'POST', body: JSON.stringify(payload) })
-      .then((r) => r.json())
-      .catch((err) => ({ ok: false, error: String(err) }));
-  };
-
-  // סנכרון מבוזבז (debounced) — נקרא הרבה פעמים (כל addLeaves/savePassport), שולח פעם
-  // אחת בפועל אחרי 3 שניות שקט, כדי לא להציף את ה-Apps Script בכל תשובת quiz בודדת.
-  GC_SYNC.scheduleSync = function () {
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(function () { syncTimer = null; GC_SYNC.pushNow(); }, 3000);
-  };
-
-  // עזיבת דף (ניווט/רענון/סגירה) — מפנה מוקדם רק סנכרון שכבר היה ממתין (syncTimer פעיל),
-  // ולא יוצר שליחה חדשה משלו על כל עזיבת דף. חשוב: אם היינו שולחים תמיד, מצב-ביניים ישן
-  // שנתפס כאן עלול להגיע לשרת אחרי POST טרי יותר (sendBeacon לא מבטיח סדר הגעה) ולדרוס
-  // אותו — "כתיבה אחרונה מנצחת" בשרת. לכן שולחים כאן רק אם יש שינוי אמיתי שממתין.
-  window.addEventListener('pagehide', function () {
-    if (!syncTimer) return;
-    clearTimeout(syncTimer);
-    syncTimer = null;
-    const c = cfg();
-    if (!c.enabled || !c.url) return;
-    const payload = collectPayload();
-    if (!payload) return;
+  'use strict';
+  const GC_SYNC = window.GC_SYNC = {};
+  const ROOT = new URL('../',document.currentScript.src).href;
+  // An inherited production URL is never a development backend. Test environments
+  // explicitly opt in after providing a separate deployment and test spreadsheet.
+  const cfg = () => window.SHEETS_CONFIG?.accountsV2 === true ? window.SHEETS_CONFIG : {};
+  const data = GC_STORE;
+  const disabled = {ok:false,error:'disabled',rows:[]};
+  const changed = {ok:false,error:'session_changed',rows:[]};
+  const still = epoch => GC_ID.current() && GC_ID.epoch()===epoch;
+  async function request(type, values={}, keepalive=false) {
+    const c=cfg(), epoch=GC_ID.epoch();
+    if (!c.enabled || !c.url) return disabled;
+    if (!still(epoch)) return changed;
     try {
-      navigator.sendBeacon(c.url, new Blob([JSON.stringify(payload)], { type: 'text/plain' }));
-    } catch (e) {}
-  });
-
-  // ── שלב 9ה: משיכת נתונים אמיתיים (לא רק שליחה) ──────────────────────────
-
-  // מושך את השורה האישית של התלמיד/ה (לפי school+class+code) ומאחד לתוך localStorage:
-  // per-lesson leaves = מקסימום בין המקומי לזה שבגיליון (אף פעם לא נסוג אחורה, גם אם
-  // המכשיר הזה "מפגר" אחרי מכשיר אחר של אותו תלמיד/זוג). achievements מאומצים רק אם המקומי
-  // ריק. passport1 ממוזג (mergePassport): שדות מהגיליון שחסרים מקומית נוספים, resume = החדש
-  // יותר לפי ts, done = איחוד; ומ-done משוחזרים דגלי lesson{N}_completed.
-  GC_SYNC.pullMine = function () {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ skipped: true, reason: 'sync disabled' });
-    const id = window.GC_ID && GC_ID.getIdentity();
-    if (!id) return Promise.resolve({ skipped: true, reason: 'no identity' });
-    const url = c.url + '?token=' + encodeURIComponent(c.token) +
-      '&school=' + encodeURIComponent(id.school || '') +
-      '&class=' + encodeURIComponent(id.className || '') +
-      '&code=' + encodeURIComponent(id.code || '');
-    return fetch(url).then((r) => r.json()).then((resp) => {
-      if (resp.ok) {
-        pulledOk = true;
-        if (passportHeld) { passportHeld = false; GC_SYNC.scheduleSync(); }
-      }
-      if (!resp.ok || !resp.rows || !resp.rows.length) return resp;
-      const row = resp.rows[0];
-      for (let i = 1; i <= 18; i++) {
-        const key = i === 18 ? 'ls55' : 'ls' + i; // 18 = שיעור 5.5
-        const local = parseInt(localStorage.getItem(key) || '0');
-        const remote = parseInt(row[key] || 0);
-        if (remote > local) localStorage.setItem(key, remote);
-      }
-      const localSpent = parseInt(localStorage.getItem('leaves_spent') || '0');
-      const remoteSpent = parseInt(row.leaves_spent || 0);
-      if (remoteSpent > localSpent) localStorage.setItem('leaves_spent', remoteSpent);
-      const localUnlocked = parseInt(localStorage.getItem('gc_unlocked_through') || '1');
-      const remoteUnlocked = parseInt(row.unlocked_through || 1);
-      if (remoteUnlocked > localUnlocked) localStorage.setItem('gc_unlocked_through', remoteUnlocked);
-      // שיעור שהמדריך/ה סגר/ה לכיתה (class_lock) - תקרה מקומית. gc_unlocked_through לא יורד,
-      // רק מוגבל בקריאה (GC_SYNC.unlockedThrough). השרת שולח 0 כשאין סגירה.
-      if (row.class_closed_from !== undefined) {
-        const cf = parseInt(row.class_closed_from || 0, 10) || 0;
-        if (cf) localStorage.setItem('gc_closed_from', cf); else localStorage.removeItem('gc_closed_from');
-      }
-      // שיעור 5.5 שהמדריך/ה פתח/ה לכיתה (class_side_unlock) - דגל מקומי, לא יורד
-      if (String(row.class_side_quests || '').split(',').indexOf('55') !== -1) localStorage.setItem('gc_side_55', '1');
-      mergePassport(row.passport1);
-      // שם שהמדריך/ה שינה/תה בגיליון (rename_student) גובר על השם המקומי
-      if (row.student_name && String(row.student_name) !== String(id.name || '')) {
-        const cur = GC_ID.getIdentity();
-        if (cur && cur.code === id.code) GC_ID.setIdentity(Object.assign({}, cur, { name: String(row.student_name) }));
-      }
-      const localAch = localStorage.getItem('gc_achievements');
-      if ((!localAch || localAch === '{}') && row.achievements && row.achievements !== '{}') {
-        localStorage.setItem('gc_achievements', row.achievements);
-      }
-      return resp;
-    }).catch((err) => ({ ok: false, error: String(err) }));
+      const features=await GC_SYNC.getFeatures();
+      if (!features.includes('accounts_v2')) return {ok:false,error:features.length?'server_outdated':'network',rows:[]};
+      if (!still(epoch)) return changed;
+      const ctrl=new AbortController();
+      const timer=setTimeout(()=>ctrl.abort(),15000);
+      try {
+        const res=await fetch(c.url,{method:'POST',body:JSON.stringify({...values,token:c.token,type}),
+          keepalive,signal:ctrl.signal,referrerPolicy:'no-referrer'});
+        const result=await res.json();
+        return still(epoch) ? result : changed;
+      } finally { clearTimeout(timer); }
+    } catch { return {ok:false,error:'network',rows:[]}; }
+  }
+  GC_SYNC.accountRequest=request;
+  const keys=Array.from({length:17},(_,i)=>'ls'+(i+1)).concat(['ls55','leaves_spent']);
+  function sessionFields() {
+    const id=GC_ID.getIdentity();
+    return id && {track:id.track,school_id:id.school,class_id:id.className,code:id.code,exp:id.exp,student_token:id.student_token};
+  }
+  function studentRequest(type,values={},keepalive=false) {
+    const id=sessionFields();
+    if (!id) return Promise.resolve(changed);
+    return request(type,{...values,...id},keepalive).then(r=>{
+      if (r.error==='student_auth' && GC_ID.getIdentity()?.student_token===id.student_token) GC_ID.expire();
+      return r;
+    });
+  }
+  function canonical(raw) {
+    try { return JSON.stringify(JSON.parse(raw || '{}')); } catch { return raw; }
+  }
+  function snapshot() {
+    const result={passport1:canonical(data.getItem('passport1')), achievements:canonical(data.getItem('gc_achievements'))};
+    for (const k of keys) result[k]=Number(data.getItem(k))||0;
+    return result;
+  }
+  function baseline() {
+    try { return JSON.parse(data.getItem('baseline')||'null'); } catch { return null; }
+  }
+  function remember(revision,values) {
+    data.setItem('baseline',JSON.stringify({revision,values}));
+  }
+  function pending() {
+    const base=baseline(), state=snapshot();
+    if (!base) return null;
+    const delta={};
+    for (const k of Object.keys(state)) if (state[k]!==base.values[k]) delta[k]=state[k];
+    return Object.keys(delta).length ? {delta:{...delta,revision:base.revision},state} : null;
+  }
+  let syncTimer=null, sending=null;
+  async function send() {
+    const epoch=GC_ID.epoch();
+    if (sending) await sending;
+    if (!still(epoch) || !GC_ID.getIdentity()) return changed;
+    const diff=pending();
+    if (!diff) return {ok:true,unchanged:true};
+    const task=studentRequest('student_save',diff.delta,true);
+    sending=task;
+    const res=await task;
+    if (sending===task) sending=null;
+    if (res.ok && res.revision && still(epoch) && baseline()?.revision===diff.delta.revision) {
+      remember(res.revision,diff.state);
+    }
+    if (res.error==='conflict') warnConflict();
+    return res;
+  }
+  function warnConflict() {
+    if (!document.body || document.getElementById('gc-save-conflict')) return;
+    const msg=document.createElement('p');
+    msg.id='gc-save-conflict'; msg.setAttribute('role','alert');
+    msg.style.cssText='background:#fff5da;color:#713f12;padding:14px;text-align:center;font-weight:bold';
+    msg.textContent='נשמר עדכון במכשיר אחר. שינויים שלא סונכרנו נשארו במחשב הזה. שמרו העתק שלהם לפני התנתקות.';
+    document.body.prepend(msg);
+  }
+  GC_SYNC.pushNow=send;
+  GC_SYNC.scheduleSync=function() {
+    if (!GC_ID.getIdentity()) return;
+    clearTimeout(syncTimer);
+    syncTimer=setTimeout(()=>{syncTimer=null;send();},2000);
   };
+  GC_SYNC.flushStudent=async function () {
+    clearTimeout(syncTimer); syncTimer=null;
+    if (!pending() && !sending) return {ok:true};
+    const res=await send();
+    if (!res.ok) return res;
+    return pending() ? send() : res;
+  };
+  window.addEventListener('pagehide',()=>{
+    if (!GC_ID.getIdentity() || sending) return;
+    clearTimeout(syncTimer);
+    const p=pending(), c=cfg();
+    if (!p || !c.enabled || !c.url || !serverReady) return;
+    const body={...p.delta,...sessionFields(),type:'student_save',token:c.token};
+    try { navigator.sendBeacon(c.url,new Blob([JSON.stringify(body)],{type:'text/plain'})); } catch {}
+  });
+  function applyRow(resp,login) {
+    const row=resp.row, id=GC_ID.getIdentity();
+    if (GC_ID.staleLesson() || !id || !row || !resp.revision || String(row.code)!==id.code || row.school_id!==id.school ||
+        row.class_id!==id.className || row.track!==id.track) return changed;
+    const base=baseline(), local=snapshot();
+    // Fast-forward unchanged fields. Never bless a conflicting local copy with
+    // the server's latest revision, even after a tab reload or a lost response.
+    const remote={passport1:canonical(row.passport1),achievements:canonical(row.achievements)};
+    let conflict=false, loadedPassport=false;
+    for (const field of ['passport1','achievements']) {
+      const initial=base?.values[field];
+      if (login || !base || local[field]===initial || local[field]===remote[field]) {
+        if (field==='passport1') loadedPassport=true;
+        data.setItem(field==='passport1'?'passport1':'gc_achievements',remote[field]);
+      } else if (resp.revision!==base.revision && remote[field]!==initial) conflict=true;
+    }
+    for (const k of keys) {
+      remote[k]=Number(row[k])||0;
+      if (remote[k]>local[k]) data.setItem(k,remote[k]);
+    }
+    const unlocked=Math.max(Number(data.getItem('gc_unlocked_through'))||1, Number(row.unlocked_through)||1);
+    data.setItem('gc_unlocked_through',unlocked);
+    if (row.class_closed_from) data.setItem('gc_closed_from',Number(row.class_closed_from)||0);
+    else data.removeItem('gc_closed_from');
+    if (String(row.class_side_quests||'').split(',').includes('55')) data.setItem('gc_side_55','1');
+    if (row.student_name && row.student_name!==id.name) GC_ID.setIdentity({...id,name:String(row.student_name)});
+    if (window.GC?.getStreak) GC._lastStreakBonus=Math.floor(GC.getStreak()/3);
+    if (conflict) {
+      if (document.body) warnConflict(); else document.addEventListener('DOMContentLoaded',warnConflict);
+    } else {
+      // Inferred legacy completion and formatting alone are not edits. Do not
+      // write them back on logout or merge stale server fields into a local edit.
+      if (loadedPassport) {
+        mergePassport(remote.passport1);
+        remote.passport1=canonical(data.getItem('passport1'));
+      }
+      remember(resp.revision,remote);
+      if (pending()) GC_SYNC.scheduleSync();
+    }
+    return {ok:true,rows:[row]};
+  }
+  GC_SYNC.acceptLogin=resp=>applyRow(resp,true);
+  GC_SYNC.pullMine=()=>studentRequest('student_read').then(r=>r.ok ? applyRow(r,false) : r);
 
   function mergePassport(remoteRaw) {
     let local = {}, remote = {};
-    try { local = JSON.parse(localStorage.getItem('passport1') || '{}') || {}; } catch (e) {}
+    try { local = JSON.parse(data.getItem('passport1') || '{}') || {}; } catch (e) {}
     try { remote = JSON.parse(remoteRaw || '{}') || {}; } catch (e) {}
     const merged = Object.assign({}, remote, local);
     if (remote.answers || local.answers) merged.answers = Object.assign({}, remote.answers, local.answers);
@@ -147,7 +169,7 @@
     if (remote.electrons55b || local.electrons55b) merged.electrons55b = Object.assign({}, remote.electrons55b, local.electrons55b);
     // דגלי completed שכבר קיימים במחשב הזה (מלפני שהיה done) - נכנסים ל-done כדי שיגיעו לגיליון
     for (let i = 1; i <= 17; i++) {
-      if (localStorage.getItem('lesson' + i + '_completed') === '1' && !(merged.done && merged.done[i])) {
+      if (data.getItem('lesson' + i + '_completed') === '1' && !(merged.done && merged.done[i])) {
         merged.done = Object.assign({}, merged.done, { [i]: 1 });
       }
     }
@@ -155,11 +177,11 @@
     // מסיקים «הושלם» לשיעור עם עלים שלפני gc_unlocked_through (באותה תקופה השיעור הבא נפתח
     // רק בסיום), ושיעור עם עלים בגבול הנעילה = השיעור שבו עצרו. רץ רק כשאין done וגם אין resume.
     if (!merged.done && !merged.resume) {
-      const unlocked = parseInt(localStorage.getItem('gc_unlocked_through') || '1', 10) || 1;
+      const unlocked = parseInt(data.getItem('gc_unlocked_through') || '1', 10) || 1;
       const done = {};
       let lastTouched = 0;
       for (let i = 1; i <= 17; i++) {
-        if (parseInt(localStorage.getItem('ls' + i) || '0', 10) > 0) {
+        if (parseInt(data.getItem('ls' + i) || '0', 10) > 0) {
           lastTouched = i;
           if (i < unlocked) done[i] = 1;
         }
@@ -167,151 +189,71 @@
       if (Object.keys(done).length) merged.done = done;
       if (lastTouched && !done[lastTouched]) merged.resume = { lesson: lastTouched, step: 1, steps: 0, ts: 0 };
     }
-    if (Object.keys(merged).length) localStorage.setItem('passport1', JSON.stringify(merged));
+    if (Object.keys(merged).length) data.setItem('passport1', JSON.stringify(merged));
     // «הושלם» גם בלי דגל מקומי: done מהגיליון, או resume שהגיע לשלב האחרון ויש בו עלים.
     // לא נוגעים בעלים ולא ב-gc_unlocked_through (הנעילה נשארת של המורה).
     Object.keys(merged.done || {}).forEach(function (k) {
-      if (merged.done[k]) localStorage.setItem('lesson' + k + '_completed', '1');
+      if (merged.done[k]) data.setItem('lesson' + k + '_completed', '1');
     });
     const r = merged.resume;
-    if (r && r.lesson && r.steps && r.step >= r.steps && parseInt(localStorage.getItem('ls' + r.lesson) || '0', 10) > 0) {
-      localStorage.setItem('lesson' + r.lesson + '_completed', '1');
+    if (r && r.lesson && r.steps && r.step >= r.steps && parseInt(data.getItem('ls' + r.lesson) || '0', 10) > 0) {
+      data.setItem('lesson' + r.lesson + '_completed', '1');
     }
   }
 
-  // מושך את לוח המנהיגות בין-קבוצתי (כל הקבוצות באותו school+class) — משותף אמיתי בין
-  // כל תלמידי הכיתה, לא רק מה שנשמר בדפדפן הזה.
-  GC_SYNC.pullGroups = function () {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, rows: [], skipped: true });
-    const id = window.GC_ID && GC_ID.getIdentity();
-    if (!id) return Promise.resolve({ ok: false, rows: [], skipped: true });
-    const url = c.url + '?token=' + encodeURIComponent(c.token) + '&type=groups' +
-      '&school=' + encodeURIComponent(id.school || '') +
-      '&class=' + encodeURIComponent(id.className || '');
-    return fetch(url).then((r) => r.json()).catch((err) => ({ ok: false, error: String(err), rows: [] }));
-  };
 
-  // מוסיף עלים לקבוצת-פרויקט (מצטבר בשרת, לא דורס) — תואם את addToGroup() ב-leaves.html
-  GC_SYNC.pushGroup = function (name, addLeaves) {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ skipped: true });
-    const id = window.GC_ID && GC_ID.getIdentity();
-    if (!id) return Promise.resolve({ skipped: true });
-    const payload = {
-      token: c.token, type: 'group',
-      school_id: id.school || '', class_id: id.className || '',
-      group_name: name, addLeaves: addLeaves,
-    };
-    return fetch(c.url, { method: 'POST', body: JSON.stringify(payload) })
-      .then((r) => r.json())
-      .catch((err) => ({ ok: false, error: String(err) }));
-  };
-
-  // הידרציה שקטה בטעינת כל דף שטוען את הקובץ הזה: אם יש זהות וסנכרון פעיל, למשוך את
-  // ההתקדמות האישית האמיתית (fire-and-forget - לא חוסם רינדור ראשוני של הדף).
-  GC_SYNC.hydrated = (window.GC_ID && GC_ID.getIdentity()) ? GC_SYNC.pullMine() : Promise.resolve({ skipped: true });
-
-  // ── מורה+כיתה: הערות לשיעור + קצב התקדמות (בקשת המשתמש, אחרי שלב 10) ─────
-  // notes_json הוא בלוק JSON אחד {"1":"הערה לשיעור 1", "5":"..."} - כמו passport1
-  // אצל תלמידים, לא 17 שדות נפרדים. לא נטען אוטומטית בכל דף (בניגוד ל-pullMine למעלה) -
-  // רק teacher-class.html קורא ל-pullTeacherMine במפורש, כי זה רלוונטי רק שם.
-  let teacherSyncTimer = null;
-  function teacherCollectPayload() {
-    const t = window.GC_ID && GC_ID.getTeacherClassIdentity && GC_ID.getTeacherClassIdentity();
-    if (!t) return null;
-    return {
-      token: cfg().token, type: 'teacher',
-      school_id: t.school || '', class_id: t.className || '',
-      teacher_name: t.teacherName || '', code: t.code || '',
-      notes_json: localStorage.getItem('gc_teacher_notes') || '{}',
-    };
+  GC_SYNC.pullGroups=()=>studentRequest('groups');
+  GC_SYNC.pushGroup=(name,addLeaves)=>studentRequest('group',{group_name:name,addLeaves});
+  // Public boards are only fetched from servers that anonymise legacy rows too.
+  async function publicBoard(type) {
+    if (!(await GC_SYNC.getFeatures()).includes('accounts_v2')) return disabled;
+    return fetch(cfg().url+'?token='+encodeURIComponent(cfg().token)+'&type='+type)
+      .then(r=>r.json()).catch(()=>disabled);
   }
-  GC_SYNC.pushTeacherNotesNow = function () {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ skipped: true, reason: 'sync disabled' });
-    const payload = teacherCollectPayload();
-    if (!payload) return Promise.resolve({ skipped: true, reason: 'no teacher identity' });
-    return fetch(c.url, { method: 'POST', body: JSON.stringify(payload) })
-      .then((r) => r.json())
-      .catch((err) => ({ ok: false, error: String(err) }));
+  GC_SYNC.pullHeights=()=>publicBoard('heights');
+  GC_SYNC.pullGallery=()=>GC_ID.getIdentity()?studentRequest('gallery_list'):publicBoard('gallery');
+  GC_SYNC.submitGallery=entry=>studentRequest('gallery_submit',entry);
+  GC_SYNC.voteGallery=id=>studentRequest('gallery_vote',{id});
+  GC_SYNC.pullClassProgress=(school,className)=>teacherGet('class_progress',{school,class:className});
+
+  let notesTimer, notesWrite;
+  function classFields() {
+    const t=GC_ID.getTeacherClassIdentity();
+    return t && {school_id:t.school,class_id:t.className,teacher_name:t.teacherName,code:t.code};
+  }
+  GC_SYNC.pushTeacherNotesNow=async function () {
+    clearTimeout(notesTimer);
+    if (notesWrite) await notesWrite;
+    const cls=classFields();
+    if (!data.getItem('gc_notes_pending')) return {ok:true};
+    if (!cls) return changed;
+    const notes_json=data.getItem('gc_teacher_notes');
+    notesWrite=GC_SYNC.staffRequest('teacher_save',{...cls,notes_json});
+    const result=await notesWrite;
+    notesWrite=null;
+    if (result.ok && notes_json===data.getItem('gc_teacher_notes') && classFields()?.code===cls.code) {
+      data.removeItem('gc_notes_pending');
+    }
+    const status=document.getElementById('notes-saved');
+    if (status) status.textContent=result.ok?'✓ נשמר בחשבון':'השמירה נכשלה. נסו שוב.';
+    return result;
   };
-  // סנכרון מבוזבז קצר (1.5 שניות) - קצר יותר מזה של תלמידים (3 שניות) כי הערות טקסט
-  // חופשי, לא רוצים לאבד הרבה אם המורה סוגר/ת טאב מהר אחרי הקלדה.
-  GC_SYNC.scheduleTeacherSync = function () {
-    clearTimeout(teacherSyncTimer);
-    teacherSyncTimer = setTimeout(function () { teacherSyncTimer = null; GC_SYNC.pushTeacherNotesNow(); }, 1500);
+  GC_SYNC.scheduleTeacherSync=function() {
+    data.setItem('gc_notes_pending','1');
+    clearTimeout(notesTimer);
+    notesTimer=setTimeout(GC_SYNC.pushTeacherNotesNow,450);
   };
-  GC_SYNC.pullTeacherMine = function () {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ skipped: true, reason: 'sync disabled' });
-    const t = window.GC_ID && GC_ID.getTeacherClassIdentity && GC_ID.getTeacherClassIdentity();
-    if (!t) return Promise.resolve({ skipped: true, reason: 'no teacher identity' });
-    const url = c.url + '?token=' + encodeURIComponent(c.token) + '&type=teacher_notes' +
-      '&school=' + encodeURIComponent(t.school || '') +
-      '&class=' + encodeURIComponent(t.className || '') +
-      '&code=' + encodeURIComponent(t.code || '');
-    return fetch(url).then((r) => r.json()).then((resp) => {
-      if (!resp.ok || !resp.rows || !resp.rows.length) return resp;
-      const row = resp.rows[0];
-      const localNotes = localStorage.getItem('gc_teacher_notes');
-      if ((!localNotes || localNotes === '{}') && row.notes_json && row.notes_json !== '{}') {
-        localStorage.setItem('gc_teacher_notes', row.notes_json);
-      }
-      return resp;
-    }).catch((err) => ({ ok: false, error: String(err) }));
+  GC_SYNC.flushTeacher=GC_SYNC.pushTeacherNotesNow;
+  GC_SYNC.pullTeacherMine=async function() {
+    const t=classFields();
+    if (!t) return changed;
+    const result=await GC_SYNC.staffRequest('teacher_open',t);
+    if (result.ok && JSON.stringify(t)===JSON.stringify(classFields()) && !data.getItem('gc_notes_pending')) {
+      data.setItem('gc_teacher_notes',result.notes_json||'{}');
+    }
+    return result;
   };
 
-  // קצב התקדמות הכיתה - כל התלמידים/קבוצות ב-school+class הספציפיים, לא רק מה שהמורה
-  // שומר/ת מקומית - זו בדיוק הנקודה של הפיצ'ר: לראות את כל הכיתה, לא רק את עצמו/ה.
-  // מוגן בשרת: רק המדריך/ה של הכיתה (teacher_token) - ראה teacherGet למטה.
-  GC_SYNC.pullClassProgress = function (school, className) {
-    return teacherGet('class_progress', { school: school || '', class: className || '' });
-  };
-
-  // ── שלב 9ו: שיתוף בין כיתות ובתי ספר ────────────────────────────────────
-
-  // לוח "מי הצמיח הכי גבוה" - גלוי לכולם (כל בתי הספר), לא רק לכיתה של המשתמש/ת.
-  GC_SYNC.pullHeights = function () {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, rows: [], skipped: true });
-    const url = c.url + '?token=' + encodeURIComponent(c.token) + '&type=heights';
-    return fetch(url).then((r) => r.json()).catch((err) => ({ ok: false, error: String(err), rows: [] }));
-  };
-
-  // גלריית אבטיפוסים - קריאה גלויה לכולם
-  GC_SYNC.pullGallery = function () {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, rows: [], skipped: true });
-    const url = c.url + '?token=' + encodeURIComponent(c.token) + '&type=gallery';
-    return fetch(url).then((r) => r.json()).catch((err) => ({ ok: false, error: String(err), rows: [] }));
-  };
-
-  GC_SYNC.submitGallery = function (entry) {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, skipped: true });
-    const id = window.GC_ID && GC_ID.getIdentity();
-    const payload = {
-      token: c.token, type: 'gallery_submit',
-      school_id: (id && id.school) || '', class_id: (id && id.className) || '',
-      group_name: (id && id.name) || '',
-      title: entry.title || '', image_url: entry.image_url || '', description: entry.description || '',
-    };
-    return fetch(c.url, { method: 'POST', body: JSON.stringify(payload) })
-      .then((r) => r.json())
-      .catch((err) => ({ ok: false, error: String(err) }));
-  };
-
-  GC_SYNC.voteGallery = function (id) {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, skipped: true });
-    return fetch(c.url, { method: 'POST', body: JSON.stringify({ token: c.token, type: 'gallery_vote', id: id }) })
-      .then((r) => r.json())
-      .catch((err) => ({ ok: false, error: String(err) }));
-  };
-
-  // dump מלא לכל בתי הספר/המסלולים - לרכז/ת המגמה בלבד (השרת דורש teacher_token עם
-  // role=coordinator; admin-dashboard.html נכנס דרך teacherLogin).
   GC_SYNC.pullAdminAll = function () {
     return teacherGet('admin_students', {}).then((resp) => Object.assign({ rows: [], groups: [] }, resp));
   };
@@ -338,104 +280,55 @@
   // ── פתיחת שיעור ע"י מדריך/ה (teacher-dashboard.html) ──────────────────────
   // קודם בודקים שהפריסה של Apps Script מכירה את class_unlock/student_unlock (type=features).
   // פריסה ישנה הייתה מפילה POST כזה ל-upsert של תלמיד ויוצרת שורת זבל - לכן לא שולחים בלי אישור.
-  let featuresPromise = null;
+  let featuresPromise = null, serverReady=false;
   GC_SYNC.getFeatures = function () {
     const c = cfg();
     if (!c.enabled || !c.url) return Promise.resolve([]);
     if (!featuresPromise) {
-      featuresPromise = fetch(c.url + '?token=' + encodeURIComponent(c.token) + '&type=features')
+      featuresPromise = fetch(c.url + '?token=' + encodeURIComponent(c.token) + '&type=features',{signal:AbortSignal.timeout(12000)})
         .then((r) => r.json())
-        .then((resp) => (resp && resp.ok && Array.isArray(resp.features)) ? resp.features : [])
+        .then(resp=>{
+          const f=resp && resp.ok && Array.isArray(resp.features) ? resp.features : [];
+          serverReady=f.includes('accounts_v2');
+          if (!f.length) featuresPromise=null;
+          return f;
+        })
         .catch(() => { featuresPromise = null; return []; });
     }
     return featuresPromise;
   };
-  // ── כניסת מדריך/ה (חוק יסוד 4: אימות בשרת) ──────────────────────────────────
-  // הכניסה (POST type=login) מחזירה token זמני חתום - 12 שעות, או 14 יום עם "זכור במחשב הזה".
-  // נשמר ב-gc_teacher_session ({token, exp, teacher}) - localStorage אם "זכור", אחרת sessionStorage.
-  // הסיסמה עצמה לא נשמרת. gc_teacher_dash_pw = המפתח הישן (סיסמה גלויה) - מומר אוטומטית
-  // ל-session בכניסה הבאה (migrateLegacyTeacher) ונמחק, כך שמדריכים מחוברים לא מרגישים במעבר.
-  const SESSION_KEY = 'gc_teacher_session';
-  const LEGACY_PW_KEY = 'gc_teacher_dash_pw';
-  const AUTH_ERRORS = ['auth_expired', 'auth_invalid', 'auth_required'];
-  function store(kind) { try { return kind === 'local' ? localStorage : sessionStorage; } catch (e) { return null; } }
-  function clearKey(key) { ['local', 'session'].forEach((k) => { const s = store(k); if (s) s.removeItem(key); }); }
-  function readSession(kind) {
-    const s = store(kind);
-    try { const o = s && JSON.parse(s.getItem(SESSION_KEY) || 'null'); return o && o.token ? o : null; } catch (e) { return null; }
-  }
-  // session תקף (לא פג) או null. remember = נשמר ב-localStorage.
-  GC_SYNC.teacherSession = function () {
-    const l = readSession('local'), s = readSession('session');
-    const o = (l && l.exp > Date.now()) ? Object.assign({ remember: true }, l)
-      : (s && s.exp > Date.now()) ? Object.assign({ remember: false }, s) : null;
-    return o;
-  };
-  GC_SYNC.teacherToken = function () { const s = GC_SYNC.teacherSession(); return s ? s.token : ''; };
-  function legacyPassword() {
-    const l = store('local'), s = store('session');
-    const lp = l && l.getItem(LEGACY_PW_KEY);
-    return lp ? { pw: lp, remember: true } : (s && s.getItem(LEGACY_PW_KEY)) ? { pw: s.getItem(LEGACY_PW_KEY), remember: false } : null;
-  }
 
-  // כניסה בשרת בלי לשמור session (גם לפתיחת שיעור ממחשב של תלמיד/ה). פריסה ישנה בלי
-  // teacher_auth הייתה מפילה type=login ל-upsert של תלמיד - לכן בודקים FEATURES קודם.
-  function serverLogin(pw, remember) {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, error: 'sync disabled' });
-    return GC_SYNC.getFeatures().then(function (features) {
-      if (!features.length) return { ok: false, error: 'network' };
-      if (features.indexOf('teacher_auth') === -1) return { ok: false, error: 'server_outdated' };
-      return fetch(c.url, { method: 'POST', body: JSON.stringify({ token: c.token, type: 'login', password: String(pw || '').trim(), remember: !!remember }) })
-        .then((r) => r.json());
-    }).catch((err) => ({ ok: false, error: String(err) }));
+  GC_SYNC.teacherSession=GC_ID.staff;
+  GC_SYNC.teacherLoggedIn=()=>!!GC_ID.staff();
+  GC_SYNC.teacherToken=()=>GC_ID.staff()?.token || '';
+  GC_SYNC.restoreTeacher=()=>Promise.resolve(GC_ID.staff());
+  const AUTH_ERRORS=['auth_invalid','auth_required','auth_expired'];
+  function serverLogin(password,remember) {
+    return request('login',{password:String(password||'').trim(),remember:!!remember});
   }
-  // כניסה למצב מורה (לוח הבקרה / חלון "הכניסה פגה"). סיסמת המורה הכללית לא מכניסה למצב מורה.
-  GC_SYNC.teacherLogin = function (pw, remember) {
-    return serverLogin(pw, remember).then(function (resp) {
-      if (!resp || !resp.ok) return resp || { ok: false };
-      if (resp.teacher && resp.teacher.role === 'general') return { ok: false, error: 'general_password' };
-      clearKey(SESSION_KEY);
-      clearKey(LEGACY_PW_KEY);
-      const target = store(remember ? 'local' : 'session');
-      if (target) target.setItem(SESSION_KEY, JSON.stringify({ token: resp.token, exp: resp.exp, teacher: resp.teacher }));
-      return resp;
-    });
+  GC_SYNC.teacherLogin=async function(pw,remember=false,reauth=false,role=null) {
+    const result=await serverLogin(pw,remember);
+    if (!result.ok) return result;
+    if (result.teacher?.role==='general') return {ok:false,error:'general_password'};
+    if (role && result.teacher?.role!==role) return {ok:false,error:'not_coordinator'};
+    if (!await GC_ID.beginStaff(result,remember,reauth)) return {ok:false,error:reauth?'different_teacher':'cancelled'};
+    return result;
   };
-  GC_SYNC.teacherLogout = function () {
-    clearKey(SESSION_KEY);
-    clearKey(LEGACY_PW_KEY);
-  };
+  GC_SYNC.teacherLogout=GC_ID.logoutTeacher;
   GC_SYNC.teacherLoginErrorText = function (resp) {
     const e = resp && resp.error;
+    if (e === 'different_teacher') return 'נדרשת הסיסמה של חשבון ההוראה הנוכחי.';
+    if (e === 'cancelled') return 'המעבר לחשבון הוראה בוטל.';
+    if (e === 'disabled') return 'שרת הבדיקה אינו מחובר.';
     if (e === 'bad_password') return 'סיסמה שגויה';
     if (e === 'general_password') return 'זו הסיסמה הכללית - לכניסה למצב מורה צריך את הסיסמה האישית שלך';
     if (e === 'too_many_attempts') return 'יותר מדי ניסיונות שגויים. נסו שוב בעוד 10 דקות.';
-    if (e === 'server_outdated') return 'צריך קודם לעדכן את ה-Apps Script (Deploy → New version).';
+    if (e === 'server_outdated') return 'שרת הבדיקה אינו תומך בגרסת החשבונות החדשה.';
     if (e === 'sync disabled') return 'הסנכרון לגיליון כבוי במחשב הזה - אי אפשר להיכנס.';
     if (e === 'class_closed') return 'השיעור הזה סגור לכל הכיתה. כדי לפתוח אותו - סמנו «לכל הכיתה».';
     if (e === 'forbidden') return 'הכיתה הזו לא משויכת אליך.';
     return 'אין חיבור לשרת - נסו שוב.';
   };
-  // המרה שקטה של כניסה ישנה (סיסמה שמורה) ל-session. סיסמה שכבר לא תקפה נמחקת.
-  let migratePromise = null;
-  GC_SYNC.migrateLegacyTeacher = function () {
-    const legacy = legacyPassword();
-    if (!legacy) return Promise.resolve(GC_SYNC.teacherSession());
-    if (GC_SYNC.teacherSession()) { clearKey(LEGACY_PW_KEY); return Promise.resolve(GC_SYNC.teacherSession()); }
-    if (!migratePromise) {
-      migratePromise = GC_SYNC.teacherLogin(legacy.pw, legacy.remember).then(function (resp) {
-        if (resp && /^(bad_password|general_password)$/.test(resp.error || '')) clearKey(LEGACY_PW_KEY);
-        migratePromise = null;
-        return GC_SYNC.teacherSession();
-      });
-    }
-    return migratePromise;
-  };
-
-  // חלון סיסמה (שדה מוסתר - הסיסמה לא נחשפת על המסך). check(pw) → Promise<{ok, error}>.
-  // מחזיר Promise<boolean>: true אחרי בדיקה מוצלחת, false בביטול.
-  // opts.checkbox = תווית לתיבת סימון (מסומנת כברירת מחדל); check(pw, checked)
   function passwordModal(title, sub, check, opts) {
     opts = opts || {};
     return new Promise(function (resolve) {
@@ -467,10 +360,10 @@
       o.querySelector('#gc-tu-cancel').onclick = function () { o.remove(); resolve(false); };
       o.querySelector('form').onsubmit = function (e) {
         e.preventDefault();
-        btn.disabled = true; btn.textContent = '...';
+        o.querySelector('#gc-tu-cancel').disabled=true; btn.disabled = true; btn.textContent = '...';
         const chk = o.querySelector('#gc-tu-chk');
         check(input.value, !!(chk && chk.checked)).then(function (resp) {
-          btn.disabled = false; btn.textContent = 'אישור';
+          o.querySelector('#gc-tu-cancel').disabled=false; btn.disabled = false; btn.textContent = 'אישור';
           if (resp && resp.ok) { o.remove(); resolve(true); return; }
           err.textContent = GC_SYNC.teacherLoginErrorText(resp);
           err.style.display = 'block'; input.value = ''; input.focus();
@@ -482,51 +375,39 @@
   let reauthPromise = null;
   GC_SYNC.askTeacherLogin = function () {
     if (!reauthPromise) {
-      const remember = !!readSession('local') || !!(legacyPassword() || {}).remember;
+      const remember = !!GC_ID.staff()?.remember;
       reauthPromise = passwordModal('🔑 הכניסה למצב מורה פגה', 'הקלידו שוב את הסיסמה האישית שלכם',
-        (pw) => GC_SYNC.teacherLogin(pw, remember))
+        (pw) => GC_SYNC.teacherLogin(pw, remember, true))
         .then(function (ok) { reauthPromise = null; return ok; });
     }
     return reauthPromise;
   };
   function withReauth(run) {
     return run().then(function (resp) {
-      if (resp && AUTH_ERRORS.indexOf(resp.error) !== -1 && document.body) {
-        return GC_SYNC.askTeacherLogin().then((ok) => (ok ? run() : resp));
+      if (resp && AUTH_ERRORS.indexOf(resp.error) !== -1 && document.body && GC_ID.staff()) {
+        const epoch = GC_ID.epoch();
+        return GC_SYNC.askTeacherLogin().then(ok => {
+          if (!still(epoch)) return changed;
+          if (ok) return run();
+          GC_ID.expire();
+          return resp;
+        });
       }
       return resp;
     });
   }
-  // GET של מדריך/ה עם teacher_token (בלי session: בקשה בלי token - עובד רק בתקופת המעבר).
-  function teacherGet(type, params) {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, rows: [], skipped: true });
-    const run = function () {
-      let url = c.url + '?token=' + encodeURIComponent(c.token) + '&type=' + type;
-      const tk = GC_SYNC.teacherToken();
-      if (tk) url += '&teacher_token=' + encodeURIComponent(tk);
-      Object.keys(params || {}).forEach((k) => { url += '&' + k + '=' + encodeURIComponent(params[k]); });
-      return fetch(url).then((r) => r.json());
-    };
-    return withReauth(run).catch((err) => ({ ok: false, error: String(err), rows: [] }));
-  }
 
-  // tokenOverride: token מכניסה חד-פעמית (פתיחה ממחשב של תלמיד/ה) - בלי חלון כניסה מחדש.
-  function postUnlock(type, payload, tokenOverride) {
-    const c = cfg();
-    if (!c.enabled || !c.url) return Promise.resolve({ ok: false, error: 'sync disabled' });
-    return GC_SYNC.getFeatures().then(function (features) {
-      if (features.indexOf(type) === -1) return { ok: false, error: 'server_outdated' };
-      const run = function () {
-        const body = Object.assign({ token: c.token, type: type }, payload);
-        const tk = tokenOverride !== undefined ? tokenOverride : GC_SYNC.teacherToken();
-        if (tk) body.teacher_token = tk;
-        return fetch(c.url, { method: 'POST', body: JSON.stringify(body) }).then((r) => r.json());
-      };
-      return tokenOverride !== undefined ? run() : withReauth(run);
-    }).catch((err) => ({ ok: false, error: String(err) }));
+  GC_SYNC.staffRequest=function(type,payload) {
+    if (!GC_ID.staff()) return Promise.resolve(changed);
+    return withReauth(()=>request(type,{...payload,teacher_token:GC_SYNC.teacherToken()}));
+  };
+  function teacherGet(action,params) {
+    return GC_SYNC.staffRequest('teacher_read',{action,...params});
   }
-  // school = שם בית הספר כפי שנשמר ב-school_id בגיליון (GC_ROSTER schoolName)
+  function postUnlock(type,payload,tokenOverride) {
+    if (tokenOverride!==undefined) return request(type,{...payload,teacher_token:tokenOverride});
+    return GC_SYNC.staffRequest(type,payload);
+  }
   GC_SYNC.setClassUnlock = function (school, classId, n) {
     return postUnlock('class_unlock', { school_id: school, class_id: classId, unlocked_through: n });
   };
@@ -542,21 +423,21 @@
     return postUnlock('class_lock', { school_id: school, class_id: classId, closed_from: n });
   };
   // הוספת תלמיד/ה - השרת מחזיר {ok, code}; הסרה (restore=true מבטל) - השורה נשארת בגיליון
-  GC_SYNC.addStudent = function (school, classId, name) {
-    return postUnlock('add_student', { school_id: school, class_id: classId, student_name: name });
+  GC_SYNC.addStudent = function (school, classId, name, track) {
+    return postUnlock('add_student', { track, school_id: school, class_id: classId, student_name: name });
   };
   GC_SYNC.removeStudent = function (school, classId, code, restore) {
     return postUnlock('remove_student', { school_id: school, class_id: classId, code: code, restore: !!restore });
   };
   // השיעור הגבוה ביותר שפתוח בפועל במחשב הזה: gc_unlocked_through, עד התקרה אם הכיתה נסגרה
   GC_SYNC.unlockedThrough = function () {
-    const u = parseInt(localStorage.getItem('gc_unlocked_through') || '1', 10) || 1;
-    const cf = parseInt(localStorage.getItem('gc_closed_from') || '0', 10) || 0;
+    const u = parseInt(data.getItem('gc_unlocked_through') || '1', 10) || 1;
+    const cf = parseInt(data.getItem('gc_closed_from') || '0', 10) || 0;
     return cf ? Math.max(1, Math.min(u, cf - 1)) : u;
   };
 
   // ── ניהול כיתה ע"י מדריך/ה (assets/teacher-panel.js + teacher-dashboard.html) ──
-  // הכול נכתב לגיליון (המחשבים בכיתה מתחלפים) - לא רק ל-localStorage. עובר דרך postUnlock,
+  // הכול נכתב לגיליון (המחשבים בכיתה מתחלפים) - לא רק ל-data. עובר דרך postUnlock,
   // כך שפריסת Apps Script ישנה מחזירה server_outdated במקום ליצור שורת זבל.
   GC_SYNC.renameStudent = function (school, classId, code, name) {
     return postUnlock('rename_student', { school_id: school, class_id: classId, code: code, student_name: name });
@@ -570,7 +451,8 @@
   GC_SYNC.setClassDisplayName = function (school, classId, displayName) {
     return postUnlock('class_meta', { school_id: school, class_id: classId, display_name: displayName || '' });
   };
-  GC_SYNC.pullClassMeta = function () {
+  GC_SYNC.pullClassMeta = async function () {
+    if (!(await GC_SYNC.getFeatures()).includes('accounts_v2')) return disabled;
     const c = cfg();
     if (!c.enabled || !c.url) return Promise.resolve({ ok: false, rows: [], skipped: true });
     return fetch(c.url + '?token=' + encodeURIComponent(c.token) + '&type=class_meta')
@@ -581,18 +463,15 @@
   // הסיסמה נבדקת בשרת (serverLogin, בלי לשמור session על מחשב התלמיד/ה): סיסמה אישית של
   // מדריך/ה של בית הספר, רכז/ת, או הסיסמה הכללית (role=general - עד שהיא מבוטלת בשלב ד במעבר).
   // הצלחה = gc_unlocked_through עד n מקומית + student_unlock בגיליון (נשמר גם אחרי התנתקות).
-  // TEACHER_UNLOCK_PASSWORD: רק כשאין שרת לבדוק מולו (סנכרון כבוי) - נמחק בשלב ד.
-  const TEACHER_UNLOCK_PASSWORD = 'moradaat2026';
+
+
   // forClass = פתיחה לכל הכיתה של התלמיד/ה שמחובר/ת (class_unlock) - רק בסיסמה אישית של
   // מדריך/ה או רכז/ת. הסיסמה הכללית פותחת רק לתלמיד/ה הזה/ו.
   GC_SYNC.teacherUnlock = function (n, password, forClass) {
     const pw = String(password || '').trim();
     const id = window.GC_ID && GC_ID.getIdentity();
-    const c = cfg();
     if (!pw) return Promise.resolve({ ok: false, error: 'bad_password' });
-    const check = (!c.enabled || !c.url)
-      ? Promise.resolve(pw === TEACHER_UNLOCK_PASSWORD ? { ok: true, token: '' } : { ok: false, error: 'bad_password' })
-      : serverLogin(pw, false);
+    const check = serverLogin(pw,false);
     return check.then(function (resp) {
       if (!resp || !resp.ok) return resp || { ok: false };
       const t = resp.teacher;
@@ -600,27 +479,24 @@
       if (t && t.role === 'teacher' && id && id.school &&
           !(t.classes || []).some(function (x) { return x.school === id.school; })) return { ok: false, error: 'bad_password' };
       const raise = function () {
-        const cur = parseInt(localStorage.getItem('gc_unlocked_through') || '1', 10) || 1;
-        if (n > cur) localStorage.setItem('gc_unlocked_through', n);
+        const cur = parseInt(data.getItem('gc_unlocked_through') || '1', 10) || 1;
+        if (n > cur) data.setItem('gc_unlocked_through', n);
       };
       if (forClass && id && id.school && id.className && resp.token && t && t.role !== 'general') {
         return postUnlock('class_unlock', { school_id: id.school, class_id: id.className, unlocked_through: n }, resp.token)
           .then(function (r) {
             if (!r || !r.ok) return r || { ok: false };
             raise();
-            if (!r.closed_from) localStorage.removeItem('gc_closed_from');
-            else localStorage.setItem('gc_closed_from', r.closed_from);
+            if (!r.closed_from) data.removeItem('gc_closed_from');
+            else data.setItem('gc_closed_from', r.closed_from);
             return { ok: true, forClass: true };
           });
       }
-      const cf = parseInt(localStorage.getItem('gc_closed_from') || '0', 10) || 0;
+      const cf = parseInt(data.getItem('gc_closed_from') || '0', 10) || 0;
       if (cf && n >= cf) return { ok: false, error: 'class_closed' };
-      raise();
-      if (!id || !resp.token) return { ok: true };
-      const sync = postUnlock('student_unlock', { school_id: id.school || '', class_id: id.className || '',
-        code: id.code || '', unlocked_through: n }, resp.token).catch(function () {});
-      const timeout = new Promise(function (resolve) { setTimeout(resolve, 4000); });
-      return Promise.race([sync, timeout]).then(function () { return { ok: true }; });
+      if (!id) { raise(); return {ok:true}; }
+      return postUnlock('student_unlock',{school_id:id.school,class_id:id.className,code:id.code,unlocked_through:n},resp.token)
+        .then(r=>{ if (r.ok && r.students_updated) { raise(); return {ok:true}; } return r.ok?{ok:false,error:'forbidden'}:r; });
     });
   };
   // onOk נקרא אחרי פתיחה מוצלחת.
@@ -638,18 +514,13 @@
     return postUnlock('gallery_delete', { id: id });
   };
 
-  // האם מדריך/ה כבר נכנס/ה (teacher-dashboard.html, "זכור במחשב הזה" או הטאב הנוכחי) -
-  // דפי מורה אחרים (index.html מצב מורה, teacher-class.html) מדלגים אז על בקשת הסיסמה.
-  // כניסה ישנה (סיסמה שמורה) נחשבת עד שהמרתה ל-session מסתיימת (migrateLegacyTeacher).
-  GC_SYNC.teacherLoggedIn = function () {
-    return !!(GC_SYNC.teacherSession() || legacyPassword());
-  };
 
+  GC_SYNC.hydrated=GC_ID.getIdentity()?GC_SYNC.pullMine():Promise.resolve({skipped:true});
   // פאנל מדריך/ה צף: נטען בכל דף שיש בו את הקובץ הזה, רק אם מדריך/ה כבר נכנס/ה.
   // כך אפשר לפעול גם ממחשב של תלמיד/ה בלי להקליד סיסמה שוב.
   (function autoloadTeacherPanel() {
     if (window.GC_TPANEL || !ROOT || !GC_SYNC.teacherLoggedIn()) return;
-    GC_SYNC.migrateLegacyTeacher().then(function (session) {
+    GC_SYNC.restoreTeacher().then(function (session) {
       if (!session || window.GC_TPANEL) return;
       const s = document.createElement('script');
       s.src = ROOT + 'assets/teacher-panel.js';
@@ -665,9 +536,9 @@
     if (!m) return;
     const n = parseInt(m[1], 10);
     if (n <= 1) return;
-    if (sessionStorage.getItem('teacher') === '1' && sessionStorage.getItem('gc_teacher_pw_ok') === '1') return;
+    if (GC_SYNC.teacherLoggedIn()) return;
     const allowed = function () {
-      return n <= GC_SYNC.unlockedThrough() || localStorage.getItem('lesson' + n + '_completed') === '1';
+      return n <= GC_SYNC.unlockedThrough() || data.getItem('lesson' + n + '_completed') === '1';
     };
     const c = cfg();
     const syncing = !!(window.GC_ID && GC_ID.getIdentity() && c.enabled && c.url);
@@ -683,6 +554,7 @@
         '<a href="' + home + '" style="display:inline-block;background:#16a34a;color:white;font-weight:900;padding:10px 20px;border-radius:999px;text-decoration:none;">לדף הבית ←</a>' +
         '<p style="margin:16px 0 0;"><button type="button" id="gc-tu-open" style="background:none;border:0;color:#6b7280;font-size:.85rem;text-decoration:underline;cursor:pointer;font-family:inherit;">🔑 מורה? פתיחה בסיסמה</button></p>' +
         '</div></div>';
+      GC_ID.refreshAccount();
       if (hide) hide.remove();
       document.getElementById('gc-tu-open').onclick = function () {
         GC_SYNC.askTeacherUnlock(n, function () { location.reload(); });
@@ -721,7 +593,7 @@
     if (!/\/lessons\/lesson-05-5(-basic)?\.html$/.test(location.pathname)) return;
     if (GC_SYNC.teacherLoggedIn()) return;
     const allowed = function () {
-      return localStorage.getItem('gc_side_55') === '1' || GC_SYNC.unlockedThrough() >= 6;
+      return data.getItem('gc_side_55') === '1' || GC_SYNC.unlockedThrough() >= 6;
     };
     if (allowed()) return;
     const hide = document.createElement('style');
@@ -736,6 +608,7 @@
         '<p style="margin:0 0 18px;color:#4b5563;">המורה פותח אותו לכיתה.</p>' +
         '<a href="' + (/\/elementary\//.test(location.pathname) ? '../../' : '../') + 'index.html#lessons-section" style="display:inline-block;background:#4f46e5;color:white;font-weight:900;padding:10px 20px;border-radius:999px;text-decoration:none;">לדף הבית ←</a>' +
         '</div></div>';
+      GC_ID.refreshAccount();
       hide.remove();
     };
     const decide = function () {

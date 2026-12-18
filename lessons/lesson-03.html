@@ -8,10 +8,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -466,7 +466,7 @@
 // ── STATE ──
 const STEPS = 6;
 let cur = 1;
-let lv = parseInt(localStorage.getItem('ls3') || '0');
+let lv = parseInt(GC_STORE.getItem('ls3') || '0');
 let maxReached = 1;
 let photoOk = 0;
 let symptomDone = 0;
@@ -501,13 +501,13 @@ function renderDots() {
 // ── LEAVES ──
 function addLv(n) {
   lv += n;
-  localStorage.setItem('ls3', lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();
+  GC_STORE.setItem('ls3', lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();
   document.getElementById('lc').textContent = lv;
   document.getElementById('final-lv').textContent = lv;
   leafBurst(n);
   GC._lid=3;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();
   // resync — GC._checkStreak() may have written a streak bonus straight to localStorage
-  const _synced = parseInt(localStorage.getItem('ls3') || '0');
+  const _synced = parseInt(GC_STORE.getItem('ls3') || '0');
   if (_synced !== lv) { lv = _synced; document.getElementById('lc').textContent = lv; document.getElementById('final-lv').textContent = lv; }
 }
 
@@ -689,11 +689,11 @@ function savePlantEntry() {
   const name = document.getElementById('plant-name').value.trim();
   const desc = document.getElementById('plant-desc').value.trim();
   if (!name && !desc) { mascotSay('תנו שם לשתיל ותארו אותו!', '📔'); return; }
-  const existing = JSON.parse(localStorage.getItem('passport1') || '{}');
+  const existing = JSON.parse(GC_STORE.getItem('passport1') || '{}');
   existing.plantName = name || existing.plantName;
   existing.lesson3 = { name, desc, date: new Date().toLocaleDateString('he-IL') };
-  localStorage.setItem('passport1', JSON.stringify(existing));
-  if (name) localStorage.setItem('plantName', name);
+  GC_STORE.setItem('passport1', JSON.stringify(existing));
+  if (name) GC_STORE.setItem('plantName', name);
   plantEntrySaved = true;
   document.getElementById('plant-entry-saved').classList.remove('hidden');
   addLv(10);
@@ -747,7 +747,7 @@ function init() {
 
   // Restore passport
   try {
-    const p = JSON.parse(localStorage.getItem('passport1') || '{}');
+    const p = JSON.parse(GC_STORE.getItem('passport1') || '{}');
     if (p.lesson3) {
       document.getElementById('plant-name').value = p.lesson3.name || '';
       document.getElementById('plant-desc').value = p.lesson3.desc || '';

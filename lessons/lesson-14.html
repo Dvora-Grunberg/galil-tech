@@ -7,10 +7,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -222,13 +222,13 @@
 
 </div>
 <script>
-const STEPS=6;let cur=1,lv=parseInt(localStorage.getItem('ls14')||'0'),maxReached=1;
+const STEPS=6;let cur=1,lv=parseInt(GC_STORE.getItem('ls14')||'0'),maxReached=1;
 let canvasSaved=false,partsSaved=false,buildMissions=[],buildLeaves=false,entry14Saved=false;
 
 function goTo(n){if(n<1||n>STEPS)return;document.getElementById('step-'+cur).classList.remove('active');cur=n;if(cur>maxReached)maxReached=cur;document.getElementById('step-'+cur).classList.add('active');renderDots();updateHeader();window.scrollTo({top:0,behavior:'smooth'});updateMascot(cur);}
 function updateHeader(){document.getElementById('plabel').textContent='שלב '+cur+' מתוך '+STEPS;document.getElementById('pbar').style.width=Math.round((cur/STEPS)*100)+'%';}
 function renderDots(){document.querySelectorAll('.step-dot').forEach((d,i)=>{d.className='step-dot'+(i+1<cur?' done':'')+(i+1===cur?' current':'');});}
-function addLv(n){lv+=n;localStorage.setItem('ls14',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=14;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();const _synced=parseInt(localStorage.getItem('ls14')||'0');if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}}
+function addLv(n){lv+=n;GC_STORE.setItem('ls14',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=14;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();const _synced=parseInt(GC_STORE.getItem('ls14')||'0');if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}}
 function leafBurst(n){for(let i=0;i<Math.min(n,8);i++){const el=document.createElement('div');el.className='leaf-burst';el.textContent='🌿';el.style.left=(20+Math.random()*60)+'vw';el.style.top=(15+Math.random()*50)+'vh';el.style.setProperty('--tx',(Math.random()*120-60)+'px');el.style.setProperty('--ty',(-80-Math.random()*80)+'px');document.body.appendChild(el);setTimeout(()=>el.remove(),950);}}
 function ansQ(el,correct,qid){
   const c=document.getElementById(qid);if(!c||c.dataset.done)return;c.dataset.done='1';c.querySelectorAll('.quiz-opt').forEach(o=>o.style.pointerEvents='none');el.classList.add(correct?'correct':'wrong');if(!correct){const r=c.querySelector('[data-correct="true"]');if(r)r.classList.add('correct');}
@@ -257,30 +257,30 @@ function autoSaveCanvas() {
     const sol  = document.getElementById('canvas-solution').value.trim();
     const cust = document.getElementById('canvas-customers').value.trim();
     if (!prob && !sol) return;
-    const p = JSON.parse(localStorage.getItem('passport1')||'{}');
+    const p = JSON.parse(GC_STORE.getItem('passport1')||'{}');
     p.lesson14Canvas = { problem:prob, solution:sol, customers:cust };
-    localStorage.setItem('passport1', JSON.stringify(p));
+    GC_STORE.setItem('passport1', JSON.stringify(p));
   }, 800); // 800ms debounce
 }
 function saveCanvas(){
   if(canvasSaved)return;const prob=document.getElementById('canvas-problem').value.trim(),sol=document.getElementById('canvas-solution').value.trim(),cust=document.getElementById('canvas-customers').value.trim();
   if(!prob||!sol){mascotSay('מלאו לפחות בעיה ופתרון!','📋');return;}canvasSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson14Canvas={problem:prob,solution:sol,customers:cust};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson14Canvas={problem:prob,solution:sol,customers:cust};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('canvas-saved').classList.remove('hidden');addLv(20);document.getElementById('q-canvas-wrap').classList.add('show');mascotSay('Canvas נשמר! בסיס לאבטיפוס','📋');
 }
 function saveParts(){
   const t=document.getElementById('parts-list').value.trim();if(!t)return;partsSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson14Parts=t;localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson14Parts=t;GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('parts-saved').classList.remove('hidden');document.getElementById('btn3').classList.remove('hidden');
 }
 let buildCount=0;
 function checkBuild(el,idx){
   if(buildMissions.includes(idx))return;buildMissions.push(idx);el.classList.add('done-card');el.querySelector('.bm-icon').textContent='✅';buildCount++;
-  if(buildCount>=3&&!buildLeaves){buildLeaves=true;const pb=JSON.parse(localStorage.getItem('passport1')||'{}');pb.lesson14BuildDone=true;localStorage.setItem('passport1',JSON.stringify(pb));document.getElementById('build-done').classList.remove('hidden');addLv(30);document.getElementById('btn4').classList.remove('hidden');mascotSay('לוג בנייה! +30 עלים 🏗️','🔨');}
+  if(buildCount>=3&&!buildLeaves){buildLeaves=true;const pb=JSON.parse(GC_STORE.getItem('passport1')||'{}');pb.lesson14BuildDone=true;GC_STORE.setItem('passport1',JSON.stringify(pb));document.getElementById('build-done').classList.remove('hidden');addLv(30);document.getElementById('btn4').classList.remove('hidden');mascotSay('לוג בנייה! +30 עלים 🏗️','🔨');}
 }
 function saveEntry14(){
   if(entry14Saved)return;const prog=document.getElementById('p14-progress').value.trim();if(!prog)return;entry14Saved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');p.lesson14={progress:prog,missing:document.getElementById('p14-missing').value.trim(),date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');p.lesson14={progress:prog,missing:document.getElementById('p14-missing').value.trim(),date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('p14-saved').classList.remove('hidden');addLv(10);document.getElementById('btn5').classList.remove('hidden');
 }
 const mascotLines={1:'PoC = הוכחה שהרעיון עובד, לפני בנייה מלאה',2:'Lean Canvas = כל הפרויקט בדף אחד',3:'רשימת חלקים — כדי שלא יחסר באמצע',4:'בונים! לוג בנייה = תיעוד כל שלב',5:'דרכון + תכנון ליום ב׳',6:'יום א׳ הסתיים! מחר — בדיקה ותיקון ⭐'};
@@ -289,7 +289,7 @@ function mascotSay(msg,emoji){const m=document.getElementById('mascot'),b=docume
 function init(){
   const d=document.getElementById('dots');for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(localStorage.getItem('passport1')||'{}');
+  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
     if(p.lesson14Canvas){document.getElementById('canvas-problem').value=p.lesson14Canvas.problem||'';document.getElementById('canvas-solution').value=p.lesson14Canvas.solution||'';document.getElementById('canvas-customers').value=p.lesson14Canvas.customers||'';canvasSaved=true;document.getElementById('q-canvas-wrap').classList.add('show');}
     if(p.lesson14Parts){document.getElementById('parts-list').value=p.lesson14Parts;partsSaved=true;document.getElementById('build-prep-wrap').classList.add('show');document.getElementById('btn3').classList.remove('hidden');}
     if(p.lesson14BuildDone){buildLeaves=true;buildCount=4;document.getElementById('build-done').classList.remove('hidden');document.getElementById('btn4').classList.remove('hidden');}

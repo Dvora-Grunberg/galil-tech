@@ -1,5 +1,5 @@
 // assets/teacher-panel.js — מצב מדריך/ה: כניסה בסיסמה פעם אחת + פאנל צף "ניהול כיתה".
-// הכניסה (teacher-dashboard.html) נבדקת בשרת (GC_SYNC.teacherLogin) ושומרת token זמני ב-gc_teacher_session:
+// הכניסה (teacher-dashboard.html) נבדקת בשרת (GC_SYNC.teacherLogin) ושומרת token זמני ב-gc_v2_staff:
 //   "זכור במחשב הזה" → localStorage, 14 יום | אחרת → sessionStorage (הטאב הנוכחי), 12 שעות.
 // sheets-sync.js טוען את הקובץ הזה אוטומטית בכל דף כשיש כניסה שמורה - כך המדריך/ה יכול/ה לשנות
 // שם, זוג או לפתוח שיעור גם ממחשב של תלמיד/ה, בלי להקליד סיסמה שוב.
@@ -32,9 +32,9 @@
     const s = rawSession();
     return s && window.GC_ROSTER && GC_ROSTER.classesFor ? GC_ROSTER.classesFor(s.teacher) : null;
   };
-  // Promise<{ok, error, session}> - כולל המרה שקטה של כניסה ישנה (סיסמה שמורה) ל-session
+  // Promise<{ok, error, session}> - restore a verified session
   P.restore = function () {
-    return P.ensureRoster().then(() => GC_SYNC.migrateLegacyTeacher()).then(() => {
+    return P.ensureRoster().then(() => GC_SYNC.restoreTeacher()).then(() => {
       const s = P.session();
       if (s) mount();
       return s;
@@ -47,12 +47,7 @@
       return Object.assign({}, resp, { session: P.session() });
     });
   };
-  P.logout = function () {
-    GC_SYNC.teacherLogout();
-    const root = document.getElementById('gc-tp-root');
-    if (root) root.remove();
-    document.dispatchEvent(new CustomEvent('gc-teacher-logout'));
-  };
+  P.logout = () => GC_ID.logoutTeacher();
 
   // ── שמות כיתה (class_meta) ───────────────────────────────────────────────
   P.loadMeta = function () {
@@ -146,8 +141,8 @@
         // המחשב הזה הוא של התלמיד/ה - לפתוח גם מקומית, בלי לחכות לרענון
         const id = window.GC_ID && GC_ID.getIdentity();
         if (id && id.code === String(row.code) && id.school === c.schoolName && id.className === c.classId) {
-          const cur = parseInt(localStorage.getItem('gc_unlocked_through') || '1', 10) || 1;
-          if (n > cur) localStorage.setItem('gc_unlocked_through', n);
+          const cur = parseInt(GC_STORE.getItem('gc_unlocked_through') || '1', 10) || 1;
+          if (n > cur) GC_STORE.setItem('gc_unlocked_through', n);
         }
       }
       return done(resp);
@@ -262,7 +257,7 @@
       rowsHtml +
       '<div style="border-top:2px solid #f3f4f6;margin-top:14px;padding-top:10px;display:flex;flex-wrap:wrap;gap:6px">' +
       '<a href="' + ROOT + 'teacher-dashboard.html" class="gc-tp-btn" style="text-decoration:none;color:inherit">📊 לוח בקרה</a>' +
-      '<button type="button" class="gc-tp-btn" id="gc-tp-logout" style="color:#b91c1c">🚪 יציאה ממצב מורה</button></div>' +
+      '<button type="button" class="gc-tp-btn" id="gc-tp-logout" style="color:#b91c1c">🚪 התנתקות</button></div>' +
       (P.isRemembered() ? '<p class="gc-tp-sub" style="margin-top:6px">הכניסה זכורה במחשב הזה. במחשב של תלמיד/ה - לצאת בסוף השיעור.</p>' : '');
 
     body.querySelector('#gc-tp-class').onchange = (e) => { state.idx = Number(e.target.value); refresh(); };
@@ -272,7 +267,7 @@
       P.unlockClass(current(), Number(body.querySelector('#gc-tp-n').value)).then((ok) => ok && refresh());
     body.querySelector('#gc-tp-lock-class').onclick = () =>
       P.lockClass(current(), Number(body.querySelector('#gc-tp-n').value)).then((ok) => ok && refresh());
-    body.querySelector('#gc-tp-logout').onclick = () => { if (confirm('לצאת ממצב מורה במחשב הזה?')) P.logout(); };
+    body.querySelector('#gc-tp-logout').onclick = () => { P.logout(); };
     const merge = body.querySelector('#gc-tp-merge');
     if (merge) merge.onclick = () => {
       const sel = Array.from(body.querySelectorAll('[data-sel]:checked')).map((x) => state.rows[Number(x.dataset.sel)]);

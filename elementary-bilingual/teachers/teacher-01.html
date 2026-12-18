@@ -18,11 +18,14 @@
     .say { background:#f0fdf4; border-right:4px solid #16a34a; border-radius:8px; padding:8px 12px; margin-top:6px; }
     .say .ar { font-weight:700; color:#14532d; }
   </style>
+  <script src="../../assets/identity.js"></script>
+  <script src="../../data/sheets-config.js"></script>
+  <script src="../../assets/sheets-sync.js"></script>
 </head>
 <body class="bg-gray-50">
 
 <!-- TOP BAR -->
-<div class="bg-green-800 text-white py-5 px-8 flex flex-wrap justify-between items-center sticky top-0 z-50 shadow-lg gap-3">
+<div data-teacher-guide class="bg-green-800 text-white py-5 px-8 flex flex-wrap justify-between items-center sticky top-0 z-50 shadow-lg gap-3">
   <div>
     <span class="text-xs text-green-300">دليل المعلّم · ابتدائي · ثنائي اللغة · מערך שיעור · יסודי דו-לשוני</span>
     <h1 class="text-2xl font-black"><span class="ar">الدرس 1 – التحدّي الكبير: طعام للجميع</span><span class="he">שיעור 1 – האתגר הגדול: לגדל אוכל לכולם</span></h1>
@@ -354,21 +357,16 @@
   </div>
 
   <!-- NOTES -->
-  <div class="bg-white rounded-3xl shadow-lg p-6">
+  <div data-guide-notes hidden class="bg-white rounded-3xl shadow-lg p-6">
     <h2 class="text-2xl font-black text-green-900 mb-4"><span class="ar">📝 ملاحظاتي للدرس</span><span class="he">הערות שלי לשיעור</span></h2>
-    <textarea rows="5" placeholder="ما الذي نجح، ما الذي يجب تحسينه... · מה עבד, מה לשפר, תגובות הכיתה..." class="w-full border-2 border-gray-200 rounded-2xl p-4 text-lg resize-none focus:border-green-400 focus:outline-none" onchange="saveNotes(this.value)" id="notes"></textarea>
-    <p class="text-xs text-gray-400 mt-1">يُحفظ تلقائيًا في المتصفّح · נשמר אוטומטית בדפדפן</p>
+    <textarea rows="5" placeholder="ما الذي نجح، ما الذي يجب تحسينه... · מה עבד, מה לשפר, תגובות הכיתה..." class="w-full border-2 border-gray-200 rounded-2xl p-4 text-lg resize-none focus:border-green-400 focus:outline-none" data-guide-key="elb_t1notes" disabled autocomplete="off" maxlength="10000" id="notes"></textarea>
+    <p data-note-status role="status" class="text-xs text-gray-500 mt-1"></p>
   </div>
 
   <p class="text-center text-xs text-gray-400">نسخة ثنائية اللغة – مرحلة أولى، بانتظار مراجعة معلّم/ة ناطق/ة بالعربية · גרסה דו-לשונית שלב א' – ממתינה לביקורת מורה דובר/ת ערבית</p>
 
 </div>
 
-<script>
-// מפתח נפרד מהגרסה העברית (el_t1notes) כדי לא לדרוס הערות
-function load(){ const n=localStorage.getItem('elb_t1notes'); if(n) document.getElementById('notes').value=n; }
-function saveNotes(v){ localStorage.setItem('elb_t1notes', v); }
-load();
-</script>
+
 </body>
 </html>

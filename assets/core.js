@@ -1,5 +1,5 @@
 // assets/core.js — גדלים למחר | תשתית משותפת לכל הלומדות
-// גרסה 1.0 | RTL | Vanilla JS | localStorage only
+// גרסה 1.0 | RTL | Vanilla JS | GC_STORE
 'use strict';
 
 // ── NAMESPACE ──────────────────────────────────────────────────────────────
@@ -7,13 +7,13 @@ const GC = window.GC || {};
 window.GC = GC;
 
 // ── HARD CAP: אין אפשרות לצבור מעבר למקסימום הידוע של שיעור ─────────────────
-// עוטף localStorage.setItem גלובלית (לא רק GC.addLeaves) - כי רוב הלומדות (02-17)
+// עוטף GC_STORE.setItem גלובלית (לא רק GC.addLeaves) - כי רוב הלומדות (02-17)
 // עדיין כותבות ל-ls{N} דרך addLv המקומי שלהן, לא רק דרך GC.addLeaves. בלי זה, אפשר
 // לחזור על אותו שיעור שוב ושוב ולצבור עלים ללא הגבלה. הבדיקה מול GC.LESSON_MAX
 // נעשית בזמן קריאה (lazy) כדי לא תלוי בסדר טעינה מול assets/points.config.js.
 (function () {
-  const _origSetItem = localStorage.setItem.bind(localStorage);
-  localStorage.setItem = function (key, value) {
+  const _origSetItem = GC_STORE.setItem.bind(GC_STORE);
+  GC_STORE.setItem = function (key, value) {
     const m = /^ls(\d+)$/.exec(key);
     if (m && GC.LESSON_MAX && GC.LESSON_MAX[m[1]]) {
       const cap = GC.LESSON_MAX[m[1]];
@@ -44,12 +44,12 @@ if (!GC.POINTS) GC.POINTS = { quiz_correct:5 };
 GC._msk = null;
 GC._loadMSK = function() {
   if (GC._msk) return GC._msk;
-  try { GC._msk = JSON.parse(localStorage.getItem('gc_msk') || '{"K":0,"S":0,"M":0,"streak":0,"combo":0,"lastLesson":0}'); }
+  try { GC._msk = JSON.parse(GC_STORE.getItem('gc_msk') || '{"K":0,"S":0,"M":0,"streak":0,"combo":0,"lastLesson":0}'); }
   catch(e) { GC._msk = {K:0,S:0,M:0,streak:0,combo:0,lastLesson:0}; }
   return GC._msk;
 };
 GC._saveMSK = function() {
-  localStorage.setItem('gc_msk', JSON.stringify(GC._msk));
+  GC_STORE.setItem('gc_msk', JSON.stringify(GC._msk));
 };
 GC.trackMSK = function(axis) {
   const m = GC._loadMSK();
@@ -65,7 +65,7 @@ GC.initLesson = function(opts) {
   GC._lid     = o.lessonId || null;
   GC._mascMsg = o.mascotMessages || {};
   GC._cascades= o.cascades || {};
-  GC._lv      = GC._lid ? parseInt(localStorage.getItem('ls' + GC._lid) || '0') : 0;
+  GC._lv      = GC._lid ? parseInt(GC_STORE.getItem('ls' + GC._lid) || '0') : 0;
 
   // Build step dots
   const dotsEl = document.getElementById('dots');
@@ -121,7 +121,7 @@ GC._renderDots = function() {
 GC.addLeaves = function(n, axis) {
   axis = axis || 'K';
   GC._lv += n;
-  if (GC._lid) localStorage.setItem('ls' + GC._lid, GC._lv);
+  if (GC._lid) GC_STORE.setItem('ls' + GC._lid, GC._lv);
   GC._syncLeafDisplay();
   GC._leafBurst(n);
   GC.trackMSK(axis);
@@ -139,13 +139,13 @@ GC._syncLeafDisplay = function() {
 
 GC.getLeavesEarned = function() {
   let total = 0;
-  for (let i = 1; i <= 17; i++) total += parseInt(localStorage.getItem('ls' + i) || '0');
-  total += parseInt(localStorage.getItem('ls55') || '0'); // שיעור 5.5
+  for (let i = 1; i <= 17; i++) total += parseInt(GC_STORE.getItem('ls' + i) || '0');
+  total += parseInt(GC_STORE.getItem('ls55') || '0'); // שיעור 5.5
   return total;
 };
 
 GC.getLeavesBalance = function() {
-  return Math.max(0, GC.getLeavesEarned() - parseInt(localStorage.getItem('leaves_spent') || '0'));
+  return Math.max(0, GC.getLeavesEarned() - parseInt(GC_STORE.getItem('leaves_spent') || '0'));
 };
 
 GC._leafBurst = function(n) {
@@ -340,14 +340,14 @@ GC.Tutorial = (function () {
   }
 
   function finish() {
-    if (tutId) localStorage.setItem('gc_tutorial_' + tutId, '1');
+    if (tutId) GC_STORE.setItem('gc_tutorial_' + tutId, '1');
     teardown();
   }
 
   return {
     start: function (id, stepList) {
       if (!id || !stepList || !stepList.length) return;
-      if (localStorage.getItem('gc_tutorial_' + id) === '1') return;
+      if (GC_STORE.getItem('gc_tutorial_' + id) === '1') return;
       tutId = id; steps = stepList; idx = 0;
       buildOverlay();
       resizeHandler = function () {
@@ -437,16 +437,16 @@ GC.handleDrop = function(e, zone, correctVal, onCorrect, onWrong) {
 // ── PASSPORT ───────────────────────────────────────────────────────────────
 GC.savePassport = function(key, data) {
   try {
-    const p = JSON.parse(localStorage.getItem('passport1') || '{}');
+    const p = JSON.parse(GC_STORE.getItem('passport1') || '{}');
     p[key] = data;
-    localStorage.setItem('passport1', JSON.stringify(p));
+    GC_STORE.setItem('passport1', JSON.stringify(p));
   } catch(e) {}
   if (window.GC_SYNC) GC_SYNC.scheduleSync();
 };
 
 GC.getPassport = function(key) {
   try {
-    const p = JSON.parse(localStorage.getItem('passport1') || '{}');
+    const p = JSON.parse(GC_STORE.getItem('passport1') || '{}');
     return key !== undefined ? p[key] : p;
   } catch(e) { return key !== undefined ? null : {}; }
 };
@@ -457,11 +457,11 @@ GC.getPassport = function(key) {
 // כדי שקוד קיים שכבר קורא p.name/p.why/וכו' ימשיך לעבוד בלי שינוי.
 GC.saveOpenAnswer = function(key, text) {
   try {
-    const p = JSON.parse(localStorage.getItem('passport1') || '{}');
+    const p = JSON.parse(GC_STORE.getItem('passport1') || '{}');
     if (!p.answers) p.answers = {};
     p.answers[key] = { text: text, ts: Date.now() };
     p[key] = text;
-    localStorage.setItem('passport1', JSON.stringify(p));
+    GC_STORE.setItem('passport1', JSON.stringify(p));
   } catch(e) {}
   if (window.GC_SYNC) GC_SYNC.scheduleSync();
 };
@@ -495,17 +495,17 @@ GC.bindOpenAnswers = function() {
 // Append to array in passport (for measurement history)
 GC.pushPassport = function(key, entry) {
   try {
-    const p = JSON.parse(localStorage.getItem('passport1') || '{}');
+    const p = JSON.parse(GC_STORE.getItem('passport1') || '{}');
     if (!Array.isArray(p[key])) p[key] = [];
     p[key].push(entry);
-    localStorage.setItem('passport1', JSON.stringify(p));
+    GC_STORE.setItem('passport1', JSON.stringify(p));
   } catch(e) {}
   if (window.GC_SYNC) GC_SYNC.scheduleSync();
 };
 
 // ── STUDENT NAME ───────────────────────────────────────────────────────────
 GC.getStudentName = function() {
-  return localStorage.getItem('studentName') || GC.getPassport('name') || 'תלמיד';
+  return GC_STORE.getItem('studentName') || GC.getPassport('name') || 'תלמיד';
 };
 
 // ── SHOW / HIDE BUTTON ─────────────────────────────────────────────────────
@@ -564,7 +564,7 @@ ansQ = function(el, correct, qid) {
 
 // ── P2.6 · SOUND (Web Audio API, default OFF) ─────────────────────────────
 GC._soundCtx = null;
-GC.soundOn = JSON.parse(localStorage.getItem('gc_sound') || 'false');
+GC.soundOn = JSON.parse(GC_STORE.getItem('gc_sound') || 'false');
 
 GC._getAudioCtx = function() {
   if (!GC._soundCtx) {
@@ -608,7 +608,7 @@ GC.playSound = function(type) {
 
 GC.toggleSound = function() {
   GC.soundOn = !GC.soundOn;
-  localStorage.setItem('gc_sound', GC.soundOn);
+  GC_STORE.setItem('gc_sound', GC.soundOn);
   const btn = document.getElementById('gc-sound-btn');
   if (btn) btn.textContent = GC.soundOn ? '🔊' : '🔇';
   if (GC.soundOn) GC.playSound('leaf');
@@ -636,14 +636,14 @@ GC._achievementDefs = {
 };
 
 GC._earnedAchievements = function() {
-  return JSON.parse(localStorage.getItem('gc_achievements') || '{}');
+  return JSON.parse(GC_STORE.getItem('gc_achievements') || '{}');
 };
 
 GC._grantAchievement = function(key) {
   const all = GC._earnedAchievements();
   if (all[key]) return;
   all[key] = Date.now();
-  localStorage.setItem('gc_achievements', JSON.stringify(all));
+  GC_STORE.setItem('gc_achievements', JSON.stringify(all));
   const def = GC._achievementDefs[key];
   if (!def) return;
   GC._showAchievementToast(def);
@@ -677,7 +677,7 @@ GC._checkAchievements = function() {
 GC.getStreak = function() {
   let streak = 0;
   for (let i = 1; i <= 17; i++) {
-    if (parseInt(localStorage.getItem('ls' + i) || '0') > 0) streak++;
+    if (parseInt(GC_STORE.getItem('ls' + i) || '0') > 0) streak++;
     else break; // consecutive from the start
   }
   return streak;
@@ -698,8 +698,8 @@ GC._checkStreak = function() {
       });
       // Add bonus directly (not via addLeaves to avoid recursion)
       if (GC._lid) {
-        const cur = parseInt(localStorage.getItem('ls' + GC._lid) || '0');
-        localStorage.setItem('ls' + GC._lid, cur + 10);
+        const cur = parseInt(GC_STORE.getItem('ls' + GC._lid) || '0');
+        GC_STORE.setItem('ls' + GC._lid, cur + 10);
         GC._syncLeafDisplay();
       }
       GC.playSound('achievement');
@@ -917,7 +917,7 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
   function showSessionEndBanner() {
     if (document.getElementById('gc-session-end-banner')) return;
     if (!(window.GC_ID && GC_ID.getIdentity && GC_ID.getIdentity())) return;
-    const earned = parseInt(localStorage.getItem('ls' + lessonNum) || '0', 10);
+    const earned = parseInt(GC_STORE.getItem('ls' + lessonNum) || '0', 10);
     const isElTrack = /\/elementary(-bilingual)?\//.test(location.pathname);
     const tgt = window.GC && GC.LESSON_TARGET && GC.LESSON_TARGET[isElTrack ? 'elementary' : 'middle'];
     const max = (tgt && tgt[lessonNum]) || (window.GC && GC.LESSON_MAX && GC.LESSON_MAX[lessonNum]);
@@ -946,7 +946,7 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
     document.getElementById('gc-se-close').onclick = function () { b.remove(); };
   }
   function readPassport() {
-    try { return JSON.parse(localStorage.getItem('passport1') || '{}') || {}; } catch (e) { return {}; }
+    try { return JSON.parse(GC_STORE.getItem('passport1') || '{}') || {}; } catch (e) { return {}; }
   }
   function activeStep() {
     const el = document.querySelector('.step-panel.active[id^="step-"]');
@@ -956,13 +956,13 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
     if (window.GC_LESSON_LOCKED) return; // כניסה ישירה לשיעור שעוד לא נפתח (sheets-sync.js)
     const el = lastStepPanel();
     if (el && el.classList.contains('active')) {
-      const already = localStorage.getItem('lesson' + lessonNum + '_completed') === '1';
-      localStorage.setItem('lesson' + lessonNum + '_completed', '1');
+      const already = GC_STORE.getItem('lesson' + lessonNum + '_completed') === '1';
+      GC_STORE.setItem('lesson' + lessonNum + '_completed', '1');
       // done נשמר גם ב-passport1 (מסונכרן) - כדי שבמחשב אחר השיעור ייחשב הושלם (pullMine)
       const p = readPassport();
       if (!(p.done && p.done[lessonNum])) {
         p.done = Object.assign({}, p.done, { [lessonNum]: 1 });
-        localStorage.setItem('passport1', JSON.stringify(p));
+        GC_STORE.setItem('passport1', JSON.stringify(p));
       }
       // מסנכרן לגיליון (עלים/תשובות). לא פותח את השיעור הבא - רק המדריך/ה פותח/ת מלוח המורה.
       if (!already && window.GC_SYNC && typeof GC_SYNC.scheduleSync === 'function') GC_SYNC.scheduleSync();
@@ -983,14 +983,14 @@ function mascotSay(msg, emoji) { GC.mascotSay(msg, emoji); }
     const r = p.resume;
     if (r && r.lesson === lessonNum && r.step === step) return;
     p.resume = { lesson: lessonNum, step: step, steps: parseInt(last.id.slice(5), 10), ts: Date.now() };
-    localStorage.setItem('passport1', JSON.stringify(p));
+    GC_STORE.setItem('passport1', JSON.stringify(p));
     if (window.GC_SYNC && typeof GC_SYNC.scheduleSync === 'function') GC_SYNC.scheduleSync();
   }
   // שיעור שהושלם נפתח מההתחלה (לשיפור); שיעור באמצע - חוזרים לשלב שבו עצרו
   function restoreResume(tries) {
     const r = resumeAtLoad;
     if (!r || r.lesson !== lessonNum || !(r.step > 1)) return;
-    if (localStorage.getItem('lesson' + lessonNum + '_completed') === '1') return;
+    if (GC_STORE.getItem('lesson' + lessonNum + '_completed') === '1') return;
     if (window.GC_LESSON_LOCKED) { // ממתינים להכרעת נעילת המורה (sheets-sync.js)
       if (tries < 16) setTimeout(function () { restoreResume(tries + 1); }, 500);
       return;

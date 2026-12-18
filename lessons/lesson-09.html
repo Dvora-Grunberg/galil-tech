@@ -8,10 +8,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- תשתית משותפת -->
   <link rel="stylesheet" href="../assets/core.css">
+  <script src="../assets/identity.js"></script>
   <script src="../assets/core.js"></script>
   <script src="../assets/points.config.js"></script>
   <script src="../assets/questions.js"></script>
-  <script src="../assets/identity.js"></script>
   <script>if(window.GC_ID){GC_ID.ensureStudentIdentity();}</script>
   <script src="../data/sheets-config.js"></script>
   <script src="../assets/sheets-sync.js"></script>
@@ -327,7 +327,7 @@ const STEPS=6,detectData=[
   {q:'הפסל הכהה בשורה המרכזית מסמן:',ans:'בעיה בהשקיה — יובש / חוסר מים',opts:['בעיה בהשקיה — יובש / חוסר מים','מחלת פטרייה','גדלים הכי טוב','השתילים הגדולים']},
   {q:'הצמחים הדלילים בשוליים הדרומיים:',ans:'השקיה לא אחידה — השוליים מקבלים פחות',opts:['השקיה לא אחידה — השוליים מקבלים פחות','הכי בריאים בשדה','סוג צמח אחר','בעיית קרקע']}
 ];
-let cur=1,lv=parseInt(localStorage.getItem('ls9')||'0'),maxReached=1;
+let cur=1,lv=parseInt(GC_STORE.getItem('ls9')||'0'),maxReached=1;
 let detectDone=0,drawingSaved=false,ideasSaved=false,entry9Saved=false;
 
 function goTo(n){
@@ -339,9 +339,9 @@ function goTo(n){
 }
 function updateHeader(){document.getElementById('plabel').textContent='שלב '+cur+' מתוך '+STEPS;document.getElementById('pbar').style.width=Math.round((cur/STEPS)*100)+'%';}
 function renderDots(){document.querySelectorAll('.step-dot').forEach((d,i)=>{d.className='step-dot'+(i+1<cur?' done':'')+(i+1===cur?' current':'');});}
-function addLv(n){lv+=n;localStorage.setItem('ls9',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=9;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();
+function addLv(n){lv+=n;GC_STORE.setItem('ls9',lv);if(window.GC_SYNC)GC_SYNC.scheduleSync();document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;leafBurst(n);GC._lid=9;GC._lv=lv;GC.playSound('leaf');GC._pulsePlantTwin();GC._checkAchievements();
   // resync — GC._checkStreak() may have written a streak bonus straight to localStorage
-  const _synced=parseInt(localStorage.getItem('ls9')||'0');
+  const _synced=parseInt(GC_STORE.getItem('ls9')||'0');
   if(_synced!==lv){lv=_synced;document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;}
 }
 function leafBurst(n){for(let i=0;i<Math.min(n,8);i++){const el=document.createElement('div');el.className='leaf-burst';el.textContent='🌿';el.style.left=(20+Math.random()*60)+'vw';el.style.top=(15+Math.random()*50)+'vh';el.style.setProperty('--tx',(Math.random()*120-60)+'px');el.style.setProperty('--ty',(-80-Math.random()*80)+'px');document.body.appendChild(el);setTimeout(()=>el.remove(),950);}}
@@ -427,9 +427,9 @@ function saveIdeas(){
   const i1=document.getElementById('idea1').value.trim(),i2=document.getElementById('idea2').value.trim();
   if(!i1||!i2){mascotSay('מלאו לפחות 2 רעיונות!','💡');return;}
   if(ideasSaved)return;ideasSaved=true;
-  const p=JSON.parse(localStorage.getItem('passport1')||'{}');
+  const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
   p.lesson9Ideas={idea1:i1,idea2:i2,idea3:document.getElementById('idea3').value.trim(),date:new Date().toLocaleDateString('he-IL')};
-  localStorage.setItem('passport1',JSON.stringify(p));
+  GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('ideas-saved').classList.remove('hidden');
   addLv(15);mascotSay('פנקס רעיונות שמור! שיעור 13 = Design Thinking','💡');
   checkStep5Done();
@@ -437,8 +437,8 @@ function saveIdeas(){
 function saveEntry9(){
   if(entry9Saved)return;const obs=document.getElementById('p9-obs').value.trim();
   if(!obs){mascotSay('כתבו משהו שגיליתם היום!','📔');return;}
-  entry9Saved=true;const p=JSON.parse(localStorage.getItem('passport1')||'{}');
-  p.lesson9={obs,date:new Date().toLocaleDateString('he-IL')};localStorage.setItem('passport1',JSON.stringify(p));
+  entry9Saved=true;const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');
+  p.lesson9={obs,date:new Date().toLocaleDateString('he-IL')};GC_STORE.setItem('passport1',JSON.stringify(p));
   document.getElementById('p9-saved').classList.remove('hidden');addLv(10);mascotSay('תיעוד + רעיונות = בסיס לפרויקט הסופי!','🌱');checkStep5Done();
 }
 function checkStep5Done(){if(ideasSaved&&entry9Saved)document.getElementById('btn5').classList.remove('hidden');}
@@ -451,7 +451,7 @@ function init(){
   for(let i=1;i<=STEPS;i++){const dot=document.createElement('div');dot.className='step-dot'+(i===1?' current':'');dot.title='שלב '+i;dot.onclick=()=>{if(i<=maxReached)goTo(i);};d.appendChild(dot);}
   buildDetective();initCanvas();
   document.getElementById('lc').textContent=lv;document.getElementById('final-lv').textContent=lv;updateHeader();
-  try{const p=JSON.parse(localStorage.getItem('passport1')||'{}');if(p.lesson9Ideas){document.getElementById('idea1').value=p.lesson9Ideas.idea1||'';document.getElementById('idea2').value=p.lesson9Ideas.idea2||'';document.getElementById('idea3').value=p.lesson9Ideas.idea3||'';}if(p.lesson9)document.getElementById('p9-obs').value=p.lesson9.obs||'';}catch(e){}
+  try{const p=JSON.parse(GC_STORE.getItem('passport1')||'{}');if(p.lesson9Ideas){document.getElementById('idea1').value=p.lesson9Ideas.idea1||'';document.getElementById('idea2').value=p.lesson9Ideas.idea2||'';document.getElementById('idea3').value=p.lesson9Ideas.idea3||'';}if(p.lesson9)document.getElementById('p9-obs').value=p.lesson9.obs||'';}catch(e){}
   mascotSay(mascotLines[1],'🌱');
 }
 init();

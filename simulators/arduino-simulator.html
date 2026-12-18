@@ -53,6 +53,9 @@
     .qopt.wrong{background:#fee2e2!important;border-color:#dc2626!important;pointer-events:none;}
     .qopt.locked{pointer-events:none;}
   </style>
+  <script src="../assets/identity.js"></script>
+  <script src="../data/sheets-config.js"></script>
+  <script src="../assets/sheets-sync.js"></script>
 </head>
 <body class="bg-gradient-to-br from-slate-50 to-green-50 min-h-screen">
 
@@ -380,8 +383,8 @@
 </div><!-- max-w -->
 
 <script>
-let lv=parseInt(localStorage.getItem('ls-arduino')||'0');
-function addLv(n){lv+=n;localStorage.setItem('ls-arduino',lv);document.getElementById('lc').textContent=lv;burst();}
+let lv=parseInt(GC_STORE.getItem('ls-arduino')||'0');
+function addLv(n){lv+=n;GC_STORE.setItem('ls-arduino',lv);document.getElementById('lc').textContent=lv;burst();}
 function burst(){for(let i=0;i<7;i++){const e=document.createElement('div');e.className='leaf-burst';e.style.cssText='left:'+(15+Math.random()*70)+'%;top:'+(15+Math.random()*70)+'%;--tx:'+(Math.random()-.5)*200+'px;--ty:'+(-50-Math.random()*130)+'px;';e.textContent='🌿';document.body.appendChild(e);setTimeout(()=>e.remove(),950);}}
 
 // ── TABS ──

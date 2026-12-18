@@ -30,7 +30,7 @@
     const cap = tgt && tgt[C.lesson];
     if (cap) {
       let cur = 0;
-      try { cur = parseInt(localStorage.getItem('ls' + C.lesson) || '0', 10) || 0; } catch (e) {}
+      try { cur = parseInt(GC_STORE.getItem('ls' + C.lesson) || '0', 10) || 0; } catch (e) {}
       cur = Math.max(cur, GC._lv || 0);
       n = Math.min(n, Math.max(0, cap - cur));
     }
@@ -602,8 +602,8 @@
     if (C.lesson === 55) {
       const mark = () => {
         if (!document.getElementById('step-' + total).classList.contains('active')) return;
-        localStorage.setItem('lesson55_completed', '1');
-        try { const p = JSON.parse(localStorage.getItem('passport1') || '{}') || {}; if (!(p.done && p.done['55'])) { p.done = Object.assign({}, p.done, { 55: 1 }); localStorage.setItem('passport1', JSON.stringify(p)); if (window.GC_SYNC) GC_SYNC.scheduleSync(); } } catch (x) {}
+        GC_STORE.setItem('lesson55_completed', '1');
+        try { const p = JSON.parse(GC_STORE.getItem('passport1') || '{}') || {}; if (!(p.done && p.done['55'])) { p.done = Object.assign({}, p.done, { 55: 1 }); GC_STORE.setItem('passport1', JSON.stringify(p)); if (window.GC_SYNC) GC_SYNC.scheduleSync(); } } catch (x) {}
       };
       new MutationObserver(mark).observe(document.getElementById('step-' + total), { attributes: true, attributeFilter: ['class'] });
     }
@@ -612,7 +612,7 @@
     if (window.GC_SYNC && GC_SYNC.hydrated) GC_SYNC.hydrated.then(() => {
       const remote = GC.getPassport('p2aw_' + C.lesson);
       if (remote && typeof remote === 'object') AW = Object.assign({}, remote, AW);
-      GC._lv = parseInt(localStorage.getItem('ls' + C.lesson) || '0', 10); GC._syncLeafDisplay();
+      GC._lv = parseInt(GC_STORE.getItem('ls' + C.lesson) || '0', 10); GC._syncLeafDisplay();
     }, () => {});
     if (document.readyState === 'complete') tutorial(); else window.addEventListener('load', tutorial);
   };

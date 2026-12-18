@@ -7,10 +7,13 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
   <style>*{font-family:'Heebo',sans-serif;} pre,code{font-family:Consolas,monospace;direction:ltr;text-align:left;}</style>
+  <script src="../../assets/identity.js"></script>
+  <script src="../../data/sheets-config.js"></script>
+  <script src="../../assets/sheets-sync.js"></script>
 </head>
 <body class="bg-gray-50">
 
-<div class="bg-emerald-800 text-white py-5 px-8 flex flex-wrap justify-between items-center sticky top-0 z-50 shadow-lg gap-3">
+<div data-teacher-guide class="bg-emerald-800 text-white py-5 px-8 flex flex-wrap justify-between items-center sticky top-0 z-50 shadow-lg gap-3">
   <div>
     <span class="text-xs opacity-75">מערך שיעור · מסלול יסודי · פאזה 2 · 🤖 אקדמיית הרובוטים 2/4</span>
     <h1 class="text-2xl font-black">שיעור 6 – המוח הירוק – רובוט שבודק 🌿👃</h1>
@@ -118,18 +121,14 @@ while True:
     </div>
   </div>
 
-  <div class="bg-white rounded-3xl shadow-lg p-6">
+  <div data-guide-notes hidden class="bg-white rounded-3xl shadow-lg p-6">
     <h2 class="text-2xl font-black text-gray-900 mb-4">📝 הערות לשיעור</h2>
-    <textarea rows="5" placeholder="אילו מספרים קיבלו באוויר/מים/אדמה?" class="w-full border-2 border-gray-200 rounded-2xl p-4 text-lg resize-none focus:border-slate-400 focus:outline-none" onchange="saveNotes(this.value)" id="notes-area"></textarea>
-    <p class="text-xs text-gray-400 mt-1">נשמר אוטומטית</p>
+    <textarea rows="5" placeholder="אילו מספרים קיבלו באוויר/מים/אדמה?" class="w-full border-2 border-gray-200 rounded-2xl p-4 text-lg resize-none focus:border-slate-400 focus:outline-none" data-guide-key="el_t6notes" disabled autocomplete="off" maxlength="10000" id="notes-area"></textarea>
+    <p data-note-status role="status" class="text-xs text-gray-500 mt-1"></p>
   </div>
 
 </div>
 
-<script>
-function load(){try{const n=localStorage.getItem('el_t6notes');if(n)document.getElementById('notes-area').value=n;}catch(e){}}
-function saveNotes(v){try{localStorage.setItem('el_t6notes',v);}catch(e){}}
-load();
-</script>
+
 </body>
 </html>

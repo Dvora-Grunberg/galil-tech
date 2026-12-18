@@ -44,10 +44,10 @@ GC.getSessionQuestions = function(lessonId, count) {
   const bank = GC.QuestionBank[lessonId];
   if (!bank || !bank.length) return [];
   const seedKey = 'gc_qseed_' + lessonId;
-  let seed = parseInt(localStorage.getItem(seedKey) || '0');
+  let seed = parseInt(GC_STORE.getItem(seedKey) || '0');
   // Advance seed each session
   seed = (seed + 1) % bank.length;
-  localStorage.setItem(seedKey, seed);
+  GC_STORE.setItem(seedKey, seed);
   const result = [];
   for (let i = 0; i < count && i < bank.length; i++) {
     result.push(bank[(seed + i) % bank.length]);
